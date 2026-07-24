@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify FN1 reference codec
+        run: python3 Tools/test_sharecodec.py
+
+      - name: Run Swift tests
+        run: >
+          xcodebuild test
+          -project "fit numbers/fit numbers.xcodeproj"
+          -scheme "fit numbers"
+          -destination "platform=macOS,arch=arm64"
+          CODE_SIGNING_ALLOWED=NO
+
+      - name: Build iOS Simulator app
+        run: >
+          xcodebuild build
+          -project "fit numbers/fit numbers.xcodeproj"
+          -scheme "fit numbers"
+          -destination "generic/platform=iOS Simulator"
+          CODE_SIGNING_ALLOWED=NO

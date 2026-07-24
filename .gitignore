@@ -1,0 +1,33 @@
+# macOS
+.DS_Store
+
+# Xcode per-user and generated state
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xccheckout
+*.xcscmblueprint
+
+# Build products
+build/
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.xcresult
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Local working files
+.tmp/
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+
+# Large spreadsheet-inspection scratch output (the source workbook remains tracked)
+*.inspect.ndjson

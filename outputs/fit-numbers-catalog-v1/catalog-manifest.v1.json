@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": 1,
+  "exerciseCount": 2225,
+  "codeCapacity": 3844,
+  "files": {
+    "exercises.v1.json": {
+      "bytes": 1484644,
+      "sha256": "54326c4a52834e06ab2d6cf389901c0833fbcef2972c41873833ccf0d33841fb"
+    },
+    "exercises.v1.schema.json": {
+      "bytes": 5481,
+      "sha256": "f2c9f9597e3317cb668ad04c1e2cd867ef40d70dbcae86b08121710c3a3b6242"
+    },
+    "CATALOG_SCHEMA.md": {
+      "bytes": 2416,
+      "sha256": "bd8d928791dfebb5d1313b457f7039ea6cf386f4a91778e51ec4faee1f5d62e7"
+    }
+  }
+}
