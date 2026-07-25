@@ -16,13 +16,36 @@ final class CatalogStoreTests: XCTestCase {
         catalog = try XCTUnwrap(CatalogStore(), "The bundled catalog.sqlite should open read-only.")
     }
 
+    /// Ids are permanent and contiguous: share codes reference them directly,
+    /// so a gap or a reused number would silently resolve to the wrong
+    /// exercise on someone else's phone.
     func testBundledCatalogHasStableIDSpace() async {
         let all = await catalog.search(text: "", filter: ExerciseFilter())
 
-        XCTAssertEqual(all.count, 2_225)
-        XCTAssertEqual(Set(all.map(\.id)).count, 2_225)
+        XCTAssertEqual(Set(all.map(\.id)).count, all.count, "ids must be unique")
         XCTAssertEqual(all.map(\.id).min(), 1)
-        XCTAssertEqual(all.map(\.id).max(), 2_225)
+        XCTAssertEqual(all.map(\.id).max(), all.count, "ids must be contiguous from 1")
+    }
+
+    /// The original 2,225 entries keep their ids and names for ever. Anything
+    /// added later is appended above them, so codes shared before the addition
+    /// still resolve to the same exercises.
+    func testOriginalIDSpaceIsUnchanged() async {
+        let all = await catalog.search(text: "", filter: ExerciseFilter())
+        XCTAssertGreaterThanOrEqual(all.count, 2_225)
+
+        let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+        XCTAssertEqual(byID[1]?.name, "3/4 Sit-Up")
+        XCTAssertEqual(byID[149]?.name, "Barbell Bench Press")
+        XCTAssertEqual(byID[2_225]?.name, "Zottman Preacher Curl")
+    }
+
+    /// Two rows with the same name would look like a bug in the list and make
+    /// the picker ambiguous.
+    func testExerciseNamesAreUnique() async {
+        let all = await catalog.search(text: "", filter: ExerciseFilter())
+        let names = all.map { $0.name.lowercased() }
+        XCTAssertEqual(Set(names).count, names.count)
     }
 
     func testKnownPermanentIDResolves() async throws {
@@ -71,10 +94,10 @@ final class CatalogStoreTests: XCTestCase {
     /// A share code can reference up to 4,096 exercises, which is past SQLite's
     /// bound-variable ceiling if the lookup is issued as a single statement.
     func testBulkLookupChunksPastTheSQLiteVariableLimit() async {
-        let ids = Array(1...2_225)
-        let resolved = await catalog.exercises(ids: ids)
+        let total = await catalog.exerciseCount()
+        let resolved = await catalog.exercises(ids: Array(1...total))
 
-        XCTAssertEqual(resolved.count, 2_225)
+        XCTAssertEqual(resolved.count, total)
         XCTAssertEqual(resolved[1]?.name, "3/4 Sit-Up")
         XCTAssertEqual(resolved[2_225]?.name, "Zottman Preacher Curl")
     }

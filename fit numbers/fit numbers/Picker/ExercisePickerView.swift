@@ -20,6 +20,11 @@ struct ExercisePickerView: View {
     /// Suppresses the empty state until the first query has actually run —
     /// otherwise "No Results" flashes during the opening debounce.
     @State private var hasLoaded = false
+    @State private var totalCount = 0
+
+    private var searchPrompt: String {
+        totalCount > 0 ? "Search \(totalCount.formatted()) exercises" : "Search exercises"
+    }
 
     private var activeFilterCount: Int {
         filter.regions.count + filter.classes.count + filter.environments.count
@@ -33,7 +38,7 @@ struct ExercisePickerView: View {
             .glassList()
         }
         .navigationTitle("Exercises")
-        .searchable(text: $query, prompt: "Search 2,225 exercises")
+        .searchable(text: $query, prompt: searchPrompt)
         .appSurface()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -65,6 +70,7 @@ struct ExercisePickerView: View {
             guard !Task.isCancelled else { return }
             results = found
             hasLoaded = true
+            if totalCount == 0 { totalCount = await catalog?.exerciseCount() ?? 0 }
         }
     }
 
