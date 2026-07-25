@@ -73,7 +73,7 @@ struct ShareProgramView: View {
                 .frame(maxWidth: 240, maxHeight: 240)
                 .padding(DS.l)
                 .background(.white)
-                .clipShape(RoundedRectangle(cornerRadius: DS.corner, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: DS.cardCorner, style: .continuous))
                 .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
                 .accessibilityLabel("QR code for this program")
         }
@@ -84,7 +84,7 @@ struct ShareProgramView: View {
             .multilineTextAlignment(.center)
             .padding(DS.m)
             .frame(maxWidth: .infinity)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: DS.corner))
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: DS.cardCorner))
 
         Button {
             Clipboard.copy(code)
@@ -125,6 +125,6 @@ struct ShareProgramView: View {
         .multilineTextAlignment(.center)
         .padding(DS.l)
         .frame(maxWidth: .infinity)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: DS.corner))
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: DS.cardCorner))
     }
 }

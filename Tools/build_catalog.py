@@ -15,7 +15,7 @@ Design notes:
 Usage:
     python3 build_catalog.py [path/to/catalog.xlsx] [path/to/output.sqlite]
 """
-import sys, os, re, glob, sqlite3
+import sys, os, re, glob, sqlite3, collections
 import openpyxl
 
 # ---------------------------------------------------------------------------
@@ -34,7 +34,59 @@ REGION = {
     "Ön kol": "Forearms",
     "Kardiyo / tüm vücut": "Cardio / full body",
     "Boyun": "Neck",
-    "": "Unspecified",   # ~733 rows carry no body region in the source
+    "": "Unspecified",   # 733 rows carry no body region in the source
+}
+
+# 733 of the 2,225 source rows (every one of them from Exercemus) have an empty
+# "Ana Bölge" but a perfectly good primary-muscle list, which left a third of the
+# catalog filtered out of the muscle-group facet and labelled "Unspecified" in
+# the UI. Region is derived from the first primary muscle instead.
+#
+# The table below started as the modal region of the already-labelled rows for
+# each muscle, then had three entries corrected by hand — the empirical answer
+# was wrong or unsupported in exactly these cases:
+#
+#   Shoulders  -> the only two labelled rows are "Incline Shoulder Raise"
+#                 (Shoulders|Serratus anterior), rightly filed under Chest.
+#                 Generalising that to all 112 shoulder exercises is nonsense.
+#   Lower back -> its labelled rows are Lower back|Glutes compounds (deadlift,
+#                 bridge) that follow Glutes to Upper legs. On its own it
+#                 belongs to the region literally named for it.
+#   Neck       -> no labelled row uses it as a primary muscle, so there was
+#                 nothing to infer from.
+# Five source rows carry "45в°" where "45°" was meant — a degree sign that was
+# encoded as UTF-8 and then read back as CP1251, leaving a stray Cyrillic "в"
+# in names the user actually sees ("Sled 45в° Calf Press").
+MOJIBAKE = {
+    "в°": "°",
+}
+
+
+def clean_text(value: str) -> str:
+    """Repair known encoding damage in a user-visible string."""
+    for bad, good in MOJIBAKE.items():
+        value = value.replace(bad, good)
+    return value
+
+
+REGION_FROM_MUSCLE = {
+    "Quadriceps": "Upper legs",
+    "Hamstrings": "Upper legs",
+    "Glutes": "Upper legs",
+    "Hip adductors": "Upper legs",
+    "Hip abductors": "Upper legs",
+    "Calves": "Lower legs",
+    "Chest": "Chest",
+    "Shoulders": "Shoulders",           # corrected
+    "Triceps": "Upper arms",
+    "Biceps": "Upper arms",
+    "Forearms": "Forearms",
+    "Lats": "Back",
+    "Middle back": "Back",
+    "Traps": "Back",
+    "Lower back": "Core & lower back",  # corrected
+    "Abs": "Core & lower back",
+    "Neck": "Neck",                     # no data to infer from
 }
 
 EQUIP_CLASS = {
@@ -217,6 +269,7 @@ def main():
         return int(m.group(1))
 
     seen = set()
+    unmapped_muscles = collections.Counter()
     insert = (
         "INSERT INTO exercise (id, code, name, alt_names, category, region, equip_class,"
         " primary_muscles, secondary_muscles, equipment, environment, family, attribution)"
@@ -229,13 +282,22 @@ def main():
             raise SystemExit(f"Duplicate exercise id {eid} ({code})")
         seen.add(eid)
 
-        name = str(r[idx["Hareket Adı (EN)"]]).strip()
-        alt = split_multi(r[idx["Alternatif Adlar"]])
+        name = clean_text(str(r[idx["Hareket Adı (EN)"]]).strip())
+        alt = [clean_text(a) for a in split_multi(r[idx["Alternatif Adlar"]])]
+        # These are English names; a Cyrillic character means new encoding
+        # damage that clean_text does not know about yet.
+        for text in [name, *alt]:
+            if any("Ѐ" <= ch <= "ӿ" for ch in text):
+                raise SystemExit(f"Undecoded text in {code}: {text!r}")
         category = map_one(CATEGORY, split_multi(r[idx["Kategori (EN)"]])[0], "Category")
         region_raw = r[idx["Ana Bölge"]]
         region = map_one(REGION, str(region_raw).strip() if region_raw else "", "Region")
         equip_class = map_one(EQUIP_CLASS, str(r[idx["Ekipman Sınıfı"]]).strip(), "EquipClass")
         prim = map_many(MUSCLE, split_multi(r[idx["Ana Kaslar"]]), "Muscle")
+        if region == "Unspecified" and prim:
+            region = REGION_FROM_MUSCLE.get(prim[0], "Unspecified")
+            if region == "Unspecified":
+                unmapped_muscles[prim[0]] += 1
         sec = map_many(MUSCLE, split_multi(r[idx["İkincil Kaslar"]]), "Muscle")
         equip = map_many(EQUIPMENT, split_multi(r[idx["Ekipman"]]), "Equipment")
         env = map_many(ENVIRONMENT, split_multi(r[idx["Uygulama Ortamı"]]), "Environment")
@@ -258,6 +320,16 @@ def main():
     db.commit()
     db.execute("VACUUM")
     db.close()
+
+    # A muscle with no entry in REGION_FROM_MUSCLE would silently leave rows
+    # filtered out of the muscle-group facet, which is the defect this whole
+    # mapping exists to fix. Fail loudly instead.
+    if unmapped_muscles:
+        raise SystemExit(
+            "Region could not be derived for these primary muscles; add them to "
+            "REGION_FROM_MUSCLE:\n  "
+            + "\n  ".join(f"{m} ({n} rows)" for m, n in unmapped_muscles.most_common())
+        )
 
     size = os.path.getsize(out)
     print(f"Done   : {len(seen)} exercises, {size/1024:.0f} KB -> {out}")
