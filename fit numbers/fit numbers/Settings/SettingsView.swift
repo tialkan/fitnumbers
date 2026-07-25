@@ -11,6 +11,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.catalog) private var catalog
     @Environment(\.dismiss) private var dismiss
+    @State private var attributions: [String] = []
 
     private var appVersion: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
@@ -41,13 +42,14 @@ struct SettingsView: View {
                     Text("The exercise catalog is compiled from open exercise databases. These sources require attribution and permit non-commercial use, which is why Fit Numbers is free and ad-free. Each exercise shows its own source on its detail screen.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    ForEach(catalog?.distinctAttributions() ?? [], id: \.self) { line in
+                    ForEach(attributions, id: \.self) { line in
                         Text(line).font(.footnote)
                     }
                 } header: {
                     Text("Data sources & licenses")
                 }
             }
+            .task { attributions = await catalog?.distinctAttributions() ?? [] }
             .navigationTitle("Settings")
             .inlineNavTitle()
             .toolbar {

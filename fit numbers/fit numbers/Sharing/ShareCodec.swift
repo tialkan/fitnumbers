@@ -7,10 +7,14 @@
 //      FN1-<crockford-base32(payload)>
 //
 //  Pipeline: canonical byte serialisation -> optional raw DEFLATE (Apple
-//  Compression, COMPRESSION_ZLIB) -> CRC-16 -> Crockford Base32. The byte format
-//  is mirrored exactly by Tools/sharecodec_ref.py, which is the CI test oracle.
+//  Compression, COMPRESSION_ZLIB) -> CRC-16 -> Crockford Base32. The content
+//  bytes, the encoder's capacity limits and every decoder rejection rule are
+//  mirrored by Tools/sharecodec_ref.py, which is the CI test oracle; any change
+//  here needs the matching change there.
 //
 //  All decoding is bounds-checked and throws typed errors; it never traps.
+//  Encoding refuses programs the decoder would reject, so the app can never
+//  hand out a code it wouldn't accept back.
 //
 
 import Foundation
@@ -35,6 +39,27 @@ enum ShareCodecError: Error, Equatable {
         case .unsupportedVersion: return "This code needs a newer version of Fit Numbers."
         case .tooLarge:           return "This program is too large to import safely."
         case .corrupt:            return "The code couldn't be read."
+        }
+    }
+}
+
+/// Why a program can't be turned into a share code. The decoder enforces these
+/// same ceilings, so encoding past them would mint a code that no copy of Fit
+/// Numbers — this one included — could import.
+enum ShareCapacityError: Error, Equatable {
+    case tooManyBlocks(count: Int, limit: Int)
+    case tooManyItemsInBlock(count: Int, limit: Int)
+    case tooManyItems(count: Int, limit: Int)
+
+    /// User-facing English message.
+    var message: String {
+        switch self {
+        case let .tooManyBlocks(count, limit):
+            return "This program has \(count) blocks. A share code can carry \(limit)."
+        case let .tooManyItemsInBlock(count, limit):
+            return "One block has \(count) exercises. A share code can carry \(limit) in a single block."
+        case let .tooManyItems(count, limit):
+            return "This program has \(count) exercises. A share code can carry \(limit)."
         }
     }
 }
@@ -78,12 +103,32 @@ enum ShareCodec {
     static let maxItemsPerBlock = 512
     static let maxTotalItems = 4_096
     static let maxCatalogExerciseId = 1_000_000
+    /// Group ids travel in six bits, with 0 reserved for "not grouped".
+    static let maxGroupId = 63
     private static let noU16: UInt16 = 0xFFFF
     private static let knownFlags: UInt8 = 0b0000_0111
 
     // MARK: Encode
 
-    static func encode(_ program: SharedProgram) -> String {
+    /// The reason `program` can't be encoded, or `nil` if it fits.
+    static func capacityError(in program: SharedProgram) -> ShareCapacityError? {
+        if program.blocks.count > maxBlocks {
+            return .tooManyBlocks(count: program.blocks.count, limit: maxBlocks)
+        }
+        if let oversized = program.blocks.first(where: { $0.items.count > maxItemsPerBlock }) {
+            return .tooManyItemsInBlock(count: oversized.items.count, limit: maxItemsPerBlock)
+        }
+        let total = program.blocks.reduce(0) { $0 + $1.items.count }
+        if total > maxTotalItems {
+            return .tooManyItems(count: total, limit: maxTotalItems)
+        }
+        return nil
+    }
+
+    /// Throws `ShareCapacityError` for a program the decoder would reject.
+    static func encode(_ program: SharedProgram) throws -> String {
+        if let problem = capacityError(in: program) { throw problem }
+
         var content = [UInt8]()
         appendUInt16(&content, UInt16(truncatingIfNeeded: program.catalogVersion))
 

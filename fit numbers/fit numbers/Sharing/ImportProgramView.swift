@@ -61,7 +61,13 @@ struct ImportProgramView: View {
                         .disabled(decoded == nil)
                 }
             }
-            .onChange(of: codeText) { decodeCurrent() }
+            .task(id: codeText) {
+                // Debounced so a long pasted code isn't decoded and looked up
+                // once per keystroke.
+                try? await Task.sleep(for: .milliseconds(150))
+                guard !Task.isCancelled else { return }
+                await decodeCurrent()
+            }
             .confirmationDialog(
                 "A program named “\(requestedName(for: pendingImport))” already exists.",
                 isPresented: $showNameConflict,
@@ -129,15 +135,17 @@ struct ImportProgramView: View {
         return title
     }
 
-    private func decodeCurrent() {
+    private func decodeCurrent() async {
         let trimmed = codeText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { decoded = nil; errorMessage = nil; return }
         do {
             let program = try ShareCodec.decode(trimmed)
+            let ids = Array(Set(program.blocks.flatMap { $0.items.map(\.catalogExerciseId) }))
+            let names = await catalog?.exercises(ids: ids) ?? [:]
+            guard !Task.isCancelled else { return }
             decoded = program
             errorMessage = nil
-            let ids = Array(Set(program.blocks.flatMap { $0.items.map(\.catalogExerciseId) }))
-            resolved = catalog?.exercises(ids: ids) ?? [:]
+            resolved = names
         } catch let e as ShareCodecError {
             decoded = nil
             errorMessage = e.message
@@ -161,8 +169,7 @@ struct ImportProgramView: View {
             ) == .orderedSame
         }
         guard !matches.isEmpty else {
-            decoded.insert(into: context, nameOverride: requested)
-            dismiss()
+            commit { decoded.insert(into: context, nameOverride: requested) }
             return
         }
 
@@ -174,20 +181,33 @@ struct ImportProgramView: View {
     private func replaceAndImport() {
         guard let pendingImport else { return }
         let name = requestedName(for: pendingImport)
-        for program in conflictingPrograms {
-            context.delete(program)
-        }
-        pendingImport.insert(into: context, nameOverride: name)
+        let doomed = conflictingPrograms
         clearPendingImport()
-        dismiss()
+        commit {
+            for program in doomed { context.delete(program) }
+            pendingImport.insert(into: context, nameOverride: name)
+        }
     }
 
     private func importKeepingBoth() {
         guard let pendingImport else { return }
-        let base = requestedName(for: pendingImport)
-        pendingImport.insert(into: context, nameOverride: uniqueImportedName(for: base))
+        let name = uniqueImportedName(for: requestedName(for: pendingImport))
         clearPendingImport()
-        dismiss()
+        commit { pendingImport.insert(into: context, nameOverride: name) }
+    }
+
+    /// Applies an import and commits it in one step. Replacing deletes the old
+    /// program before inserting the new one, so a failed save must not leave
+    /// the sheet dismissed and the original gone — roll back and say why.
+    private func commit(_ work: () -> Void) {
+        work()
+        do {
+            try context.save()
+            dismiss()
+        } catch {
+            context.rollback()
+            errorMessage = "The program couldn't be saved: \(error.localizedDescription)"
+        }
     }
 
     private func requestedName(for program: SharedProgram?) -> String {
