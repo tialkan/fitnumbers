@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Only the keys Xcode cannot generate live here; everything else still comes
+  from the INFOPLIST_KEY_* build settings and is merged on top of this file.
+
+  GADApplicationIdentifier has to be a real Info.plist entry: INFOPLIST_KEY_*
+  only works for keys Xcode knows about, so the third-party key was silently
+  dropped and the ad SDK killed the app on launch with
+  GADInvalidInitializationException.
+-->
+<plist version="1.0">
+<dict>
+    <key>GADApplicationIdentifier</key>
+    <string>ca-app-pub-1266417069170845~7140185032</string>
+    <key>SKAdNetworkItems</key>
+    <array>
+        <dict>
+            <key>SKAdNetworkIdentifier</key>
+            <string>cstr6suwn9.skadnetwork</string>
+        </dict>
+    </array>
+</dict>
+</plist>

@@ -84,6 +84,43 @@ final class CatalogStoreTests: XCTestCase {
         XCTAssertTrue(resolved.isEmpty)
     }
 
+    // MARK: Data quality
+
+    /// A third of the catalog used to carry no body region, which both showed
+    /// as "Unspecified" on every row and hid those exercises from the
+    /// muscle-group filter. Region is now derived from the primary muscle.
+    func testEveryExerciseHasARealRegion() async {
+        let all = await catalog.search(text: "", filter: ExerciseFilter())
+
+        let unspecified = all.filter { $0.region == .unspecified }
+        XCTAssertTrue(unspecified.isEmpty,
+                      "\(unspecified.count) exercises still have no region, e.g. "
+                      + unspecified.prefix(3).map(\.name).joined(separator: ", "))
+    }
+
+    /// Every filterable region must actually return something, otherwise the
+    /// filter offers a facet that can only ever show an empty list.
+    func testEveryFilterableRegionMatchesExercises() async {
+        for region in MuscleRegion.filterable {
+            let hits = await catalog.search(text: "", filter: ExerciseFilter(regions: [region]))
+            XCTAssertFalse(hits.isEmpty, "no exercises in region \(region.rawValue)")
+        }
+    }
+
+    /// Five names carried "45в°" — a degree sign encoded as UTF-8 and read back
+    /// as CP1251. These are English names; Cyrillic means fresh encoding damage.
+    func testNamesAreFreeOfEncodingDamage() async {
+        let all = await catalog.search(text: "", filter: ExerciseFilter())
+        let cyrillic = CharacterSet(charactersIn: "\u{0400}"..."\u{04FF}")
+
+        let damaged = all.filter { exercise in
+            [exercise.name, exercise.altNames.joined()]
+                .contains { $0.rangeOfCharacter(from: cyrillic) != nil }
+        }
+        XCTAssertTrue(damaged.isEmpty,
+                      "mojibake in: " + damaged.prefix(3).map(\.name).joined(separator: ", "))
+    }
+
     func testFTSQuerySanitisesPunctuation() {
         XCTAssertEqual(CatalogStore.ftsQuery(from: #"  Bench "press" + BAR!  "#),
                        "bench* press* bar*")

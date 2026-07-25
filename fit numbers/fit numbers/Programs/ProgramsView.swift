@@ -10,6 +10,9 @@
 //  changes — otherwise entering Slide Over would drop the user back to the
 //  root list and leaving it would show the welcome screen.
 //
+//  The list hides its own background so rows read as glass panes floating on
+//  the doodle backdrop instead of as a grouped table.
+//
 
 import SwiftUI
 import SwiftData
@@ -91,101 +94,70 @@ struct ProgramsView: View {
 
     private var compactLayout: some View {
         NavigationStack(path: $path) {
-            List {
-                Section {
-                    pushRow(.library) {
-                        Label("Exercise Library", systemImage: "figure.strengthtraining.traditional")
+            GlassEffectContainer(spacing: DS.glassSpacing) {
+                List {
+                    Section {
+                        libraryRow { select(.library) }
+                        importRow
                     }
-                    importButton
-                }
+                    .glassListSection()
 
-                compactProgramSection
+                    programSection { program in
+                        Button {
+                            select(.program(program.persistentModelID))
+                        } label: {
+                            HStack(spacing: DS.m) {
+                                programLabel(program)
+                                Spacer(minLength: DS.s)
+                                chevron
+                            }
+                            .glassRowContent()
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .glassList()
             }
             .navigationTitle("Fit Numbers")
-            .inlineNavTitle()
-            .navigationDestination(for: SidebarSelection.self) { selection in
-                destination(for: selection)
-            }
-            .navigationDestination(for: CatalogExercise.self) { exercise in
-                ExerciseDetailView(exercise: exercise)
-            }
+            .navigationDestination(for: SidebarSelection.self) { destination(for: $0) }
+            .navigationDestination(for: CatalogExercise.self) { ExerciseDetailView(exercise: $0) }
             .toolbar { rootToolbar }
+            .appSurface()
         }
-    }
-
-    @ViewBuilder
-    private var compactProgramSection: some View {
-        Section("Your programs") {
-            if programs.isEmpty {
-                emptyProgramsRow
-            } else {
-                ForEach(programs) { program in
-                    pushRow(.program(program.persistentModelID)) {
-                        programLabel(program)
-                    }
-                }
-                .onDelete(perform: delete)
-            }
-        }
-    }
-
-    /// A row that pushes onto the compact stack. Written as a Button rather
-    /// than a NavigationLink so the choice also lands in `sidebarSelection`
-    /// and survives a size-class change.
-    private func pushRow<Content: View>(
-        _ selection: SidebarSelection,
-        @ViewBuilder label: () -> Content
-    ) -> some View {
-        Button {
-            select(selection)
-        } label: {
-            HStack {
-                label()
-                    .foregroundStyle(.primary)
-                Spacer(minLength: DS.s)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 
     // MARK: - Wide / iPad
 
     private var splitLayout: some View {
         NavigationSplitView {
-            List(selection: $sidebarSelection) {
-                Section {
-                    NavigationLink(value: SidebarSelection.library) {
-                        Label("Exercise Library", systemImage: "figure.strengthtraining.traditional")
-                    }
-                    importButton
-                }
-
-                Section("Your programs") {
-                    if programs.isEmpty {
-                        emptyProgramsRow
-                    } else {
-                        ForEach(programs) { program in
-                            NavigationLink(value: SidebarSelection.program(program.persistentModelID)) {
-                                programLabel(program)
-                            }
+            GlassEffectContainer(spacing: DS.glassSpacing) {
+                List(selection: $sidebarSelection) {
+                    Section {
+                        NavigationLink(value: SidebarSelection.library) {
+                            libraryLabel.glassRowContent()
                         }
-                        .onDelete(perform: delete)
+                        importRow
+                    }
+                    .glassListSection()
+
+                    programSection { program in
+                        NavigationLink(value: SidebarSelection.program(program.persistentModelID)) {
+                            programLabel(program).glassRowContent()
+                        }
                     }
                 }
+                .glassList()
             }
             .navigationTitle("Fit Numbers")
-            .inlineNavTitle()
             .toolbar { rootToolbar }
+            .appSurface()
         } detail: {
             NavigationStack {
                 splitDetail
-                    .navigationDestination(for: CatalogExercise.self) { exercise in
-                        ExerciseDetailView(exercise: exercise)
+                    .navigationDestination(for: CatalogExercise.self) {
+                        ExerciseDetailView(exercise: $0)
                     }
+                    .appSurface()
             }
         }
     }
@@ -214,39 +186,92 @@ struct ProgramsView: View {
         }
     }
 
-    private var welcomeDetail: some View {
-        ContentUnavailableView(
-            "Build your program",
-            systemImage: "list.bullet.rectangle",
-            description: Text("Select a program or create a new one.")
-        )
-    }
-
     // MARK: - Shared UI
 
-    private var importButton: some View {
+    @ViewBuilder
+    private func programSection<Row: View>(
+        @ViewBuilder row: @escaping (Program) -> Row
+    ) -> some View {
+        Section {
+            if programs.isEmpty {
+                emptyProgramsRow
+            } else {
+                ForEach(programs) { program in
+                    row(program)
+                }
+                .onDelete(perform: delete)
+            }
+        } header: {
+            Text("Your programs").dsSectionHeader()
+        }
+        .glassListSection()
+    }
+
+    private var libraryLabel: some View {
+        Label("Exercise Library", systemImage: "figure.strengthtraining.traditional")
+    }
+
+    /// Written as a Button rather than a NavigationLink so the choice also
+    /// lands in `sidebarSelection` and survives a size-class change.
+    private func libraryRow(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: DS.m) {
+                libraryLabel
+                Spacer(minLength: DS.s)
+                chevron
+            }
+            .foregroundStyle(.primary)
+            .glassRowContent()
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var importRow: some View {
         Button {
             activeSheet = .importProgram
         } label: {
-            Label("Import a shared program", systemImage: "square.and.arrow.down")
+            HStack(spacing: DS.m) {
+                Label("Scan a shared program", systemImage: "qrcode.viewfinder")
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.primary)
+            .glassRowContent()
         }
+        .buttonStyle(.plain)
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.tertiary)
     }
 
     private var emptyProgramsRow: some View {
         ContentUnavailableView(
             "No programs yet",
-            systemImage: "list.bullet.rectangle",
-            description: Text("Tap + to build your first program.")
+            systemImage: "square.stack.3d.up",
+            description: Text("Tap + to build your first one.")
         )
         .listRowBackground(Color.clear)
     }
 
+    private var welcomeDetail: some View {
+        ContentUnavailableView(
+            "Build your program",
+            systemImage: "square.stack.3d.up",
+            description: Text("Select a program or create a new one.")
+        )
+    }
+
     private func programLabel(_ program: Program) -> some View {
         VStack(alignment: .leading, spacing: DS.xs) {
-            Text(program.name).font(.body)
+            Text(program.name)
+                .font(.headline.weight(.medium))
+                .foregroundStyle(.primary)
             Text(subtitle(for: program))
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .dsNumeric()
         }
     }
 
