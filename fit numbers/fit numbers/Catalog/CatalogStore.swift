@@ -193,12 +193,64 @@ actor CatalogStore {
         sqlite3_bind_text(stmt, pos, value, -1, SQLITE_TRANSIENT)
     }
 
+    /// Spellings people actually type, mapped to the one the catalogue uses.
+    ///
+    /// "dumbell" with one b matches nothing, which reads as a broken search
+    /// rather than a typo — and it is the most misspelled word in a gym.
+    /// Correcting the query rather than adding aliases fixes every exercise at
+    /// once and needs no catalogue rebuild.
+    ///
+    /// Search is prefix-based, which decides what may go in here. A rewrite is
+    /// only allowed when it cannot lose results: either the typed word matches
+    /// nothing, or the replacement is a prefix of it so the matches are a
+    /// superset. The tempting singular/plural "fixes" fail that test and were
+    /// dropped after measuring — "tricep" already finds 116 exercises through
+    /// the prefix and rewriting it to "triceps" drops that to 94, and "lat"
+    /// finds 65 (including "lateral") while "lats" finds none.
+    private static let spellings: [String: String] = [
+        // Typed word matches nothing at all.
+        "dumbell": "dumbbell",
+        "dumbel": "dumbbell",
+        "dumbells": "dumbbell",
+        "dumbels": "dumbbell",
+        "barbells": "barbell",
+        "kettleball": "kettlebell",
+        // Replacement is a prefix of the typed word, so this only widens.
+        "dumbbells": "dumbbell",
+        "squats": "squat",
+        "deadlifts": "deadlift",
+        "lunges": "lunge",
+    ]
+
+    /// Exposed so the tests can prove every entry obeys the rule above.
+    static var spellingCorrections: [String: String] { spellings }
+
+    /// Folds the query into the same shape the index is built in.
+    ///
+    /// The catalogue is tokenised with `remove_diacritics 2`, so its tokens are
+    /// already stripped; the query has to be stripped identically or a Turkish
+    /// keyboard finds nothing. Diacritic folding alone is not enough: it fixes
+    /// `İ`, `ş`, `ğ`, `ç`, `ö` and `ü`, but `ı` is a letter in its own right
+    /// rather than an `i` with something removed, so it survives folding and
+    /// has to be mapped by hand. Autocorrect turns "incline" into "Inclıne" on
+    /// a Turkish keyboard, and without this the search comes back empty.
+    private static func fold(_ text: String) -> String {
+        text
+            .replacingOccurrences(of: "ı", with: "i")
+            .replacingOccurrences(of: "İ", with: "i")
+            .folding(options: [.diacriticInsensitive, .caseInsensitive],
+                     locale: Locale(identifier: "en_US_POSIX"))
+    }
+
     /// Build a safe FTS5 prefix query from free user text: alphanumeric tokens
-    /// only, each turned into a prefix term ("bench press" -> `bench* press*`).
+    /// only, each folded, spell-corrected and turned into a prefix term
+    /// ("Inclıne dumbell press" -> `incline* dumbbell* press*`).
     static func ftsQuery(from text: String) -> String {
-        let lowered = text.lowercased()
-        let tokens = lowered.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        let tokens = fold(text).split { !$0.isLetter && !$0.isNumber }.map(String.init)
         guard !tokens.isEmpty else { return "" }
-        return tokens.map { "\($0)*" }.joined(separator: " ")
+        return tokens
+            .map { spellings[$0] ?? $0 }
+            .map { "\($0)*" }
+            .joined(separator: " ")
     }
 }
