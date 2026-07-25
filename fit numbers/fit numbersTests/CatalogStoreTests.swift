@@ -121,6 +121,58 @@ final class CatalogStoreTests: XCTestCase {
                       "mojibake in: " + damaged.prefix(3).map(\.name).joined(separator: ", "))
     }
 
+    // MARK: Search spelling
+
+    /// The bug this fixes: "incline dumbell press" (one b) matched nothing,
+    /// which reads as a broken search rather than a typo.
+    func testMisspeltEquipmentStillFindsExercises() async {
+        let typo = await catalog.search(text: "incline dumbell press", filter: ExerciseFilter())
+        let correct = await catalog.search(text: "incline dumbbell press", filter: ExerciseFilter())
+
+        XCTAssertFalse(typo.isEmpty, "a one-b 'dumbell' must still find exercises")
+        XCTAssertEqual(typo.map(\.id), correct.map(\.id),
+                       "the typo should behave exactly like the correct spelling")
+    }
+
+    /// Search is prefix-based, so a correction can silently *narrow* results:
+    /// "tricep" already matches "triceps" through the prefix, and rewriting it
+    /// would lose the exercises named with the singular. Every entry must
+    /// therefore either replace a word that finds nothing, or be a prefix of
+    /// the word it replaces.
+    func testNoSpellingCorrectionLosesResults() async {
+        for (typed, replacement) in CatalogStore.spellingCorrections {
+            let before = await catalog.search(text: typed, filter: ExerciseFilter())
+            let after = await catalog.search(text: replacement, filter: ExerciseFilter())
+
+            XCTAssertTrue(
+                after.count >= before.count,
+                "correcting '\(typed)' to '\(replacement)' drops results "
+                + "(\(before.count) -> \(after.count)); it is only safe when the "
+                + "replacement is a prefix of the typed word or the typed word matches nothing"
+            )
+        }
+    }
+
+    /// A Turkish keyboard autocorrects "incline" to "Inclıne", and the dotless
+    /// ı survives diacritic folding because it is its own letter — so without
+    /// an explicit mapping the search returns nothing at all.
+    func testTurkishKeyboardInputStillFindsExercises() async {
+        let dotless = await catalog.search(text: "Inclıne dumbell press",
+                                           filter: ExerciseFilter())
+        let plain = await catalog.search(text: "incline dumbbell press",
+                                         filter: ExerciseFilter())
+
+        XCTAssertFalse(dotless.isEmpty, "dotless ı must not empty the results")
+        XCTAssertEqual(dotless.map(\.id), plain.map(\.id))
+    }
+
+    func testTurkishLettersFoldToTheIndexedForm() {
+        XCTAssertEqual(CatalogStore.ftsQuery(from: "Inclıne"), "incline*")
+        XCTAssertEqual(CatalogStore.ftsQuery(from: "İncline"), "incline*")
+        XCTAssertEqual(CatalogStore.ftsQuery(from: "GÖĞÜS"), "gogus*")
+        XCTAssertEqual(CatalogStore.ftsQuery(from: "çekiş"), "cekis*")
+    }
+
     func testFTSQuerySanitisesPunctuation() {
         XCTAssertEqual(CatalogStore.ftsQuery(from: #"  Bench "press" + BAR!  "#),
                        "bench* press* bar*")
