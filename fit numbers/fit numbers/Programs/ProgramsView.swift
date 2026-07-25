@@ -121,7 +121,6 @@ struct ProgramsView: View {
             .navigationTitle("")
             .inlineNavTitle()
             .navigationDestination(for: SidebarSelection.self) { destination(for: $0) }
-            .navigationDestination(for: CatalogExercise.self) { ExerciseDetailView(exercise: $0) }
             .toolbar { rootToolbar }
             .appSurface()
         }
@@ -152,9 +151,6 @@ struct ProgramsView: View {
         } detail: {
             NavigationStack {
                 splitDetail
-                    .navigationDestination(for: CatalogExercise.self) {
-                        ExerciseDetailView(exercise: $0)
-                    }
                     .appSurface()
             }
         }
