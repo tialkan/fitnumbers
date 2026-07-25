@@ -38,27 +38,36 @@ struct ProgramEditorView: View {
     private static let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
     var body: some View {
-        List {
-            Section {
-                TextField("Program name", text: $program.name)
-                    .font(.headline)
-                    .onChange(of: program.name) { program.updatedAt = .now }
-            }
-
-            ForEach(program.orderedBlocks) { block in
-                blockSection(block)
-            }
-
-            Section {
-                Button {
-                    addBlock()
-                } label: {
-                    Label("Add block", systemImage: "plus.rectangle.on.rectangle")
+        GlassEffectContainer(spacing: DS.glassSpacing) {
+            List {
+                Section {
+                    TextField("Program name", text: $program.name)
+                        .font(.title3.weight(.semibold))
+                        .onChange(of: program.name) { program.updatedAt = .now }
+                        .glassRowContent()
                 }
+                .glassListSection()
+
+                ForEach(program.orderedBlocks) { block in
+                    blockSection(block)
+                }
+
+                Section {
+                    Button {
+                        addBlock()
+                    } label: {
+                        Label("Add block", systemImage: "plus.rectangle.on.rectangle")
+                            .glassRowContent()
+                    }
+                    .buttonStyle(.plain)
+                }
+                .glassListSection()
             }
+            .glassList()
         }
         .navigationTitle(program.name.isEmpty ? "Program" : program.name)
         .inlineNavTitle()
+        .appSurface()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -114,19 +123,27 @@ struct ProgramEditorView: View {
                 activeSheet = .addExercise(block)
             } label: {
                 Label("Add exercise", systemImage: "plus.circle")
+                    .font(.subheadline)
+                    .glassRowContent()
             }
+            .buttonStyle(.plain)
         } header: {
             HStack(spacing: DS.s) {
                 TextField("Block name", text: bindingForLabel(block))
-                Spacer()
+                    .font(.subheadline.weight(.semibold))
+                Spacer(minLength: DS.s)
                 weekdayMenu(block)
                 blockMenu(block)
             }
+            .padding(.bottom, DS.xs)
         } footer: {
             if block.items.isEmpty {
                 Text("No exercises yet.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
+        .glassListSection()
     }
 
     @ViewBuilder
@@ -143,14 +160,17 @@ struct ProgramEditorView: View {
                                   item.prescriptionSummary.isEmpty ? nil : item.prescriptionSummary]
                         .compactMap { $0 }.joined(separator: " · ")
                     if !detail.isEmpty {
-                        Text(detail).font(.caption).foregroundStyle(.secondary)
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .dsNumeric()
                     }
                 }
-                Spacer()
+                Spacer(minLength: DS.s)
                 Image(systemName: "chevron.right")
-                    .font(.caption).foregroundStyle(.tertiary)
+                    .font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
             }
-            .contentShape(Rectangle())
+            .glassRowContent()
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -196,7 +216,7 @@ struct ProgramEditorView: View {
             }
         } label: {
             Text(block.weekday.map { Self.weekdays[$0] } ?? "Day")
-                .font(.caption)
+                .glassPill()
                 .foregroundStyle(.secondary)
         }
     }

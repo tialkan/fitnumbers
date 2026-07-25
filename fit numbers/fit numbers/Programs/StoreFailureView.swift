@@ -34,11 +34,12 @@ struct StoreFailureView: View {
 
                 VStack(spacing: DS.m) {
                     Button("Try Again", action: onRetry)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         .controlSize(.large)
 
                     if let onContinueWithoutSaving {
                         Button("Continue Without Saving", action: onContinueWithoutSaving)
+                            .buttonStyle(.glass)
                         Text("You can look around and try things out, but nothing you change will be kept.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -59,5 +60,6 @@ struct StoreFailureView: View {
             .padding(DS.xl)
             .frame(maxWidth: .infinity)
         }
+        .appSurface()
     }
 }

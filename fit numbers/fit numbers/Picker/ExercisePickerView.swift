@@ -26,12 +26,15 @@ struct ExercisePickerView: View {
     }
 
     var body: some View {
-        List(results) { ex in
-            row(for: ex)
+        GlassEffectContainer(spacing: DS.glassSpacing) {
+            List(results) { ex in
+                row(for: ex).glassListSection()
+            }
+            .glassList()
         }
-        .listStyle(.plain)
         .navigationTitle("Exercises")
         .searchable(text: $query, prompt: "Search 2,225 exercises")
+        .appSurface()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -41,6 +44,7 @@ struct ExercisePickerView: View {
                           ? "line.3.horizontal.decrease.circle.fill"
                           : "line.3.horizontal.decrease.circle")
                 }
+                .buttonStyle(.glass)
                 .accessibilityLabel(activeFilterCount > 0
                                     ? "Filters, \(activeFilterCount) active" : "Filters")
             }
@@ -67,10 +71,11 @@ struct ExercisePickerView: View {
     @ViewBuilder
     private func row(for ex: CatalogExercise) -> some View {
         if let onPick {
-            Button { onPick(ex) } label: { ExerciseRow(exercise: ex) }
+            Button { onPick(ex) } label: { ExerciseRow(exercise: ex).glassRowContent() }
                 .buttonStyle(.plain)
         } else {
             NavigationLink(value: ex) { ExerciseRow(exercise: ex) }
+                .glassRowContent()
         }
     }
 
@@ -92,7 +97,6 @@ private struct ExerciseRow: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
-        .padding(.vertical, 3)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(exercise.name), \(exercise.region.label), \(exercise.equipmentClass.label)")
     }
@@ -131,6 +135,7 @@ private struct FilterSheet: View {
             }
             .navigationTitle("Filters")
             .inlineNavTitle()
+            .appSurface()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Clear") { filter = ExerciseFilter() }
