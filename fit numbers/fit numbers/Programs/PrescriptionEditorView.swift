@@ -21,6 +21,7 @@ struct PrescriptionEditorView: View {
                     Toggle("Track sets & reps", isOn: setsEnabled)
                     if exercise.sets != nil {
                         Stepper("Sets: \(exercise.sets ?? 0)", value: setsBinding, in: 1...20)
+                            .dsNumeric()
                         Stepper("Reps from: \(exercise.repsLow ?? 0)", value: repsLowBinding, in: 1...60)
                         Stepper("Reps to: \(exercise.repsHigh ?? 0)", value: repsHighBinding,
                                 in: (exercise.repsLow ?? 1)...80)
@@ -31,6 +32,7 @@ struct PrescriptionEditorView: View {
                     Toggle("Track rest", isOn: restEnabled)
                     if let r = exercise.restSec {
                         Stepper("Rest: \(restLabel(r))", value: restBinding, in: 0...900, step: 15)
+                            .dsNumeric()
                     }
                 }
 
@@ -38,6 +40,7 @@ struct PrescriptionEditorView: View {
                     Toggle("RPE", isOn: rpeEnabled)
                     if exercise.rpeTimes10 != nil {
                         Stepper("RPE: \(rpeLabel)", value: rpeBinding, in: 50...100, step: 5)
+                            .dsNumeric()
                     }
                     Toggle("Tempo", isOn: tempoEnabled)
                     if exercise.tempo != nil {
@@ -57,17 +60,20 @@ struct PrescriptionEditorView: View {
                     Text("Notes stay on this device and are not included in share codes.")
                 }
             }
+            .scrollContentBackground(.hidden)
             .task {
                 exerciseName = await catalog?.exercise(id: exercise.catalogExerciseId)?.name
             }
             .navigationTitle(exerciseName ?? "Exercise")
             .inlineNavTitle()
+            .appSurface()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         exercise.block?.program?.updatedAt = .now
                         dismiss()
-                    }.bold()
+                    }
+                    .buttonStyle(.glassProminent)
                 }
             }
         }
@@ -126,6 +132,7 @@ struct PrescriptionEditorView: View {
 
     private func tempoStepper(_ title: String, _ binding: Binding<Int>) -> some View {
         Stepper("\(title): \(binding.wrappedValue)", value: binding, in: 0...9)
+            .dsNumeric()
     }
 
     private func restLabel(_ s: Int) -> String {

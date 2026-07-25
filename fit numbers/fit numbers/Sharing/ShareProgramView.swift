@@ -2,8 +2,10 @@
 //  ShareProgramView.swift
 //  fit numbers
 //
-//  Shows a program's share code as copyable text and a QR image, or explains
-//  why the program is too big for one.
+//  The other half of importing: this is the screen the other person points
+//  their camera at, so the QR code is the whole point and gets the space to
+//  prove it. The text code stays underneath for anyone who would rather send
+//  it in a message.
 //
 
 import SwiftUI
@@ -21,29 +23,14 @@ struct ShareProgramView: View {
         ShareCodec.capacityError(in: SharedProgram(from: program))
     }
 
-    private var summary: String {
-        let blocks = program.blocks.count
-        let exercises = program.blocks.reduce(0) { $0 + $1.items.count }
-        let b = blocks == 1 ? "1 block" : "\(blocks) blocks"
-        let e = exercises == 1 ? "1 exercise" : "\(exercises) exercises"
-        return "\(b) · \(e)"
-    }
+    private var blockCount: Int { program.blocks.count }
+    private var exerciseCount: Int { program.blocks.reduce(0) { $0 + $1.items.count } }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: DS.xl) {
-                    // Summary header
-                    VStack(spacing: DS.xs) {
-                        Text(program.name)
-                            .font(.title2.weight(.semibold))
-                            .multilineTextAlignment(.center)
-                        Text(summary)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, DS.s)
+                    header
 
                     if let code {
                         codeSection(code)
@@ -51,53 +38,90 @@ struct ShareProgramView: View {
                         tooLargeSection
                     }
                 }
-                .padding()
+                .padding(DS.l)
             }
-            .navigationTitle("Share \(program.name)")
+            .navigationTitle("Share")
             .inlineNavTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
+            .appSurface()
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: DS.m) {
+            Text(program.name)
+                .font(.title2.weight(.semibold))
+                .multilineTextAlignment(.center)
+
+            HStack(spacing: DS.xl) {
+                stat(blockCount, blockCount == 1 ? "block" : "blocks")
+                stat(exerciseCount, exerciseCount == 1 ? "exercise" : "exercises")
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func stat(_ value: Int, _ caption: String) -> some View {
+        VStack(spacing: 0) {
+            Text("\(value)")
+                .font(.system(size: 34, weight: .semibold))
+                .dsNumeric()
+            Text(caption)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
     @ViewBuilder
     private func codeSection(_ code: String) -> some View {
         if let qr = QRCode.image(from: code) {
+            // The code stays on white whatever the appearance — inverting a QR
+            // in dark mode is the classic way to make it unscannable.
             qr
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()
-                .frame(maxWidth: 240, maxHeight: 240)
+                .frame(maxWidth: 260, maxHeight: 260)
                 .padding(DS.l)
-                .background(.white)
-                .clipShape(RoundedRectangle(cornerRadius: DS.cardCorner, style: .continuous))
-                .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+                .background(.white, in: .rect(cornerRadius: DS.cardCorner))
+                .overlay {
+                    RoundedRectangle(cornerRadius: DS.cardCorner)
+                        .strokeBorder(.primary.opacity(0.08), lineWidth: 1)
+                }
                 .accessibilityLabel("QR code for this program")
+
+            Text("Have them open Import and point their camera here.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
 
-        Text(code)
-            .font(.system(.footnote, design: .monospaced))
-            .textSelection(.enabled)
-            .multilineTextAlignment(.center)
-            .padding(DS.m)
-            .frame(maxWidth: .infinity)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: DS.cardCorner))
-
-        Button {
-            Clipboard.copy(code)
-            withAnimation { copied = true }
-        } label: {
-            Label(copied ? "Copied" : "Copy code",
-                  systemImage: copied ? "checkmark" : "doc.on.doc")
+        VStack(spacing: DS.m) {
+            Text(code)
+                .font(.system(.footnote, design: .monospaced))
+                .textSelection(.enabled)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
 
-        Text("Send this code by message. The other person pastes it into Fit Numbers to rebuild the program. Notes stay on your device and aren't shared.")
+            Button {
+                Clipboard.copy(code)
+                withAnimation(.snappy) { copied = true }
+            } label: {
+                Label(copied ? "Copied" : "Copy code",
+                      systemImage: copied ? "checkmark" : "doc.on.doc")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
+        }
+        .padding(DS.l)
+        .glassCard()
+
+        Text("Notes stay on your device and aren't shared.")
             .font(.footnote)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
@@ -106,8 +130,7 @@ struct ShareProgramView: View {
     private var tooLargeSection: some View {
         VStack(spacing: DS.m) {
             Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 36))
-                .foregroundStyle(.orange)
+                .font(.system(size: 36, weight: .light))
                 .accessibilityHidden(true)
 
             Text("Too big to share as a code")
@@ -123,8 +146,8 @@ struct ShareProgramView: View {
                 .foregroundStyle(.secondary)
         }
         .multilineTextAlignment(.center)
-        .padding(DS.l)
+        .padding(DS.xl)
         .frame(maxWidth: .infinity)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: DS.cardCorner))
+        .glassCard()
     }
 }
