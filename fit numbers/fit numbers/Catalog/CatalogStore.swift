@@ -6,8 +6,8 @@
 //  filtering). No third-party dependency — uses the system SQLite3 C API.
 //
 //  An actor, so queries never run on the main thread: an unfiltered search
-//  decodes all 2,225 rows, which is far too much to do while the user is
-//  typing. Callers `await` and stay responsive.
+//  decodes every row in the catalogue, which is far too much to do while the
+//  user is typing. Callers `await` and stay responsive.
 //
 
 import Foundation
@@ -135,6 +135,17 @@ actor CatalogStore {
         while sqlite3_step(stmt) == SQLITE_ROW {
             let ex = row(stmt); map[ex.id] = ex
         }
+    }
+
+    /// How many exercises are bundled. Read rather than hardcoded: the number
+    /// is shown to the user, and a literal goes stale the moment the catalogue
+    /// is rebuilt.
+    func exerciseCount() -> Int {
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM exercise", -1, &stmt, nil) == SQLITE_OK
+        else { return 0 }
+        defer { sqlite3_finalize(stmt) }
+        return sqlite3_step(stmt) == SQLITE_ROW ? Int(sqlite3_column_int(stmt, 0)) : 0
     }
 
     /// Distinct source/license strings across the catalog, most common first.

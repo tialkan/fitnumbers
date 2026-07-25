@@ -12,7 +12,7 @@ import SwiftData
 enum CatalogInfo {
     /// Bumped whenever the bundled catalog's id space changes. Travels in the
     /// share code so importers can flag exercises they don't yet have.
-    static let version = 1
+    static let version = 2
 }
 
 extension SharedProgram {

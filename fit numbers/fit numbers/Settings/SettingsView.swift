@@ -12,6 +12,7 @@ struct SettingsView: View {
     @Environment(\.catalog) private var catalog
     @Environment(\.dismiss) private var dismiss
     @State private var attributions: [String] = []
+    @State private var exerciseCount = 0
 
     private var appVersion: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
@@ -25,7 +26,7 @@ struct SettingsView: View {
                 Section("About") {
                     LabeledContent("App", value: "Fit Numbers")
                     LabeledContent("Version", value: appVersion)
-                    LabeledContent("Exercises", value: "2,225").dsNumeric()
+                    LabeledContent("Exercises", value: exerciseCount.formatted()).dsNumeric()
                 }
 
                 Section {
@@ -53,7 +54,10 @@ struct SettingsView: View {
                     Text("Data sources & licenses")
                 }
             }
-            .task { attributions = await catalog?.distinctAttributions() ?? [] }
+            .task {
+                attributions = await catalog?.distinctAttributions() ?? []
+                exerciseCount = await catalog?.exerciseCount() ?? 0
+            }
             .scrollContentBackground(.hidden)
             .navigationTitle("Settings")
             .inlineNavTitle()
