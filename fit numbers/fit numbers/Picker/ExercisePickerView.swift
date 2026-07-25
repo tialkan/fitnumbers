@@ -17,6 +17,9 @@ struct ExercisePickerView: View {
     @State private var filter = ExerciseFilter()
     @State private var results: [CatalogExercise] = []
     @State private var showFilters = false
+    /// Suppresses the empty state until the first query has actually run —
+    /// otherwise "No Results" flashes during the opening debounce.
+    @State private var hasLoaded = false
 
     private var activeFilterCount: Int {
         filter.regions.count + filter.classes.count + filter.environments.count
@@ -43,7 +46,7 @@ struct ExercisePickerView: View {
             }
         }
         .overlay {
-            if results.isEmpty {
+            if hasLoaded && results.isEmpty {
                 ContentUnavailableView.search(text: query)
             }
         }
@@ -54,7 +57,10 @@ struct ExercisePickerView: View {
             // Debounce so rapid typing doesn't hammer SQLite.
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
-            results = catalog?.search(text: query, filter: filter) ?? []
+            let found = await catalog?.search(text: query, filter: filter) ?? []
+            guard !Task.isCancelled else { return }
+            results = found
+            hasLoaded = true
         }
     }
 

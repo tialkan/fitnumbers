@@ -12,21 +12,63 @@ import SwiftData
 struct fit_numbersApp: App {
     /// Opened once and shared through the environment. The catalog is read-only.
     private let catalog = CatalogStore()
-    private let modelContainer: ModelContainer
+    @State private var store: StoreOpenOutcome
+    /// Set when the user chooses to carry on in a store that saves nothing.
+    @State private var acceptedTemporaryStore = false
 
     init() {
-        do {
-            modelContainer = try FitNumbersPersistence.makeContainer()
-        } catch {
-            fatalError("Unable to open the Fit Numbers data store: \(error)")
-        }
+        _store = State(initialValue: FitNumbersPersistence.open())
     }
 
     var body: some Scene {
         WindowGroup {
-            ProgramsView()
+            content
                 .environment(\.catalog, catalog)
         }
-        .modelContainer(modelContainer)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch store {
+        case .ready(let container):
+            ProgramsView()
+                .modelContainer(container)
+
+        case .temporary(let container, let error):
+            if acceptedTemporaryStore {
+                // Stacked rather than a safe-area inset: the inset would be
+                // applied outside the navigation stack and sit on top of the
+                // navigation bar instead of above it.
+                VStack(spacing: 0) {
+                    temporaryStoreBanner
+                    ProgramsView()
+                        .modelContainer(container)
+                }
+            } else {
+                StoreFailureView(
+                    error: error,
+                    onRetry: reopenStore,
+                    onContinueWithoutSaving: { acceptedTemporaryStore = true }
+                )
+            }
+
+        case .unavailable(let error):
+            StoreFailureView(error: error, onRetry: reopenStore,
+                             onContinueWithoutSaving: nil)
+        }
+    }
+
+    private var temporaryStoreBanner: some View {
+        Text("Temporary session — nothing you change is being saved.")
+            .font(.footnote.weight(.medium))
+            .padding(.vertical, DS.s)
+            .padding(.horizontal, DS.l)
+            .frame(maxWidth: .infinity)
+            .background(.orange.opacity(0.25))
+    }
+
+    private func reopenStore() {
+        store = FitNumbersPersistence.open()
+        acceptedTemporaryStore = false
     }
 }

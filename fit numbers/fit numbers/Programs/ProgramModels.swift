@@ -37,6 +37,34 @@ final class Program {
     }
 
     var orderedBlocks: [Block] { blocks.sorted { $0.order < $1.order } }
+
+    /// Rewrites `order` to 0..<n, for the same reason `Block.renumberItems`
+    /// does: `orderedBlocks` sorts on `order` and `sorted(by:)` is not stable.
+    func renumberBlocks(excluding removed: Set<PersistentIdentifier> = []) {
+        let survivors = blocks.filter { !removed.contains($0.id) }
+            .sorted { $0.order < $1.order }
+        for (i, block) in survivors.enumerated() where block.order != i {
+            block.order = i
+        }
+    }
+
+    /// The order value a newly appended block should take.
+    var nextBlockOrder: Int { (blocks.map(\.order).max() ?? -1) + 1 }
+
+    /// The group ids currently in use anywhere in this program.
+    var usedGroupIds: Set<Int> {
+        Set(blocks.flatMap { $0.items.compactMap(\.groupId) })
+    }
+
+    /// The lowest group id not yet in use, or `nil` when every one is taken.
+    /// Ids have to stay within `limit` because the share format carries them
+    /// in six bits with 0 meaning "not grouped": counting upwards from the
+    /// highest in use would wrap to 0 at the 64th group, and that superset
+    /// would silently disappear from the share code.
+    func nextGroupId(limit: Int) -> Int? {
+        let used = usedGroupIds
+        return (1...limit).first { !used.contains($0) }
+    }
 }
 
 @Model
@@ -56,6 +84,23 @@ final class Block {
     }
 
     var orderedItems: [ProgrammedExercise] { items.sorted { $0.order < $1.order } }
+
+    /// Rewrites `order` to 0..<n, closing the gaps deletions leave behind.
+    /// `orderedItems` sorts on `order`, and `sorted(by:)` is not stable, so two
+    /// items sharing an order would swap places unpredictably between
+    /// evaluations — in the list and in the share code alike. `removed` names
+    /// items already handed to `ModelContext.delete`, which may still appear in
+    /// `items` until the context processes the change.
+    func renumberItems(excluding removed: Set<PersistentIdentifier> = []) {
+        let survivors = items.filter { !removed.contains($0.id) }
+            .sorted { $0.order < $1.order }
+        for (i, item) in survivors.enumerated() where item.order != i {
+            item.order = i
+        }
+    }
+
+    /// The order value a newly appended item should take.
+    var nextItemOrder: Int { (items.map(\.order).max() ?? -1) + 1 }
 
     var displayTitle: String {
         if let label, !label.isEmpty { return label }

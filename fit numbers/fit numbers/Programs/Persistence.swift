@@ -27,6 +27,19 @@ enum FitNumbersMigrationPlan: SchemaMigrationPlan {
     }
 }
 
+/// How the app's data store opened. Opening can fail for reasons the user can
+/// act on — a full disk, a damaged store file — so a failure must never be
+/// fatal: an app that traps on launch leaves deleting it as the only way out,
+/// which destroys exactly the data the store was protecting.
+enum StoreOpenOutcome {
+    /// The on-disk store opened; changes are persisted.
+    case ready(ModelContainer)
+    /// The on-disk store failed but a throwaway in-memory store is available.
+    case temporary(ModelContainer, underlyingError: Error)
+    /// Nothing could be opened at all.
+    case unavailable(Error)
+}
+
 enum FitNumbersPersistence {
     static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {
         let schema = Schema(versionedSchema: FitNumbersSchemaV1.self)
@@ -39,5 +52,20 @@ enum FitNumbersPersistence {
             migrationPlan: FitNumbersMigrationPlan.self,
             configurations: [configuration]
         )
+    }
+
+    /// Opens the on-disk store, falling back to a temporary in-memory one.
+    /// Never throws — the caller decides what to show for each outcome.
+    static func open() -> StoreOpenOutcome {
+        let diskError: Error
+        do {
+            return .ready(try makeContainer())
+        } catch {
+            diskError = error
+        }
+        if let fallback = try? makeContainer(inMemory: true) {
+            return .temporary(fallback, underlyingError: diskError)
+        }
+        return .unavailable(diskError)
     }
 }

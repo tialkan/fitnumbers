@@ -5,6 +5,11 @@
 //  Adaptive root screen. Compact devices use a push stack; iPad, macOS and
 //  other wide layouts keep the program/library list beside the selected detail.
 //
+//  `sidebarSelection` is the single source of truth for what's open in both
+//  layouts, and the compact stack is rebuilt from it when the size class
+//  changes — otherwise entering Slide Over would drop the user back to the
+//  root list and leaving it would show the welcome screen.
+//
 
 import SwiftUI
 import SwiftData
@@ -50,6 +55,28 @@ struct ProgramsView: View {
                 SettingsView()
             }
         }
+        .onChange(of: usesSplitLayout) { rebuildCompactPath() }
+        .onChange(of: path.isEmpty) {
+            // Popped back to the root list: nothing is open any more.
+            if path.isEmpty && !usesSplitLayout { sidebarSelection = nil }
+        }
+    }
+
+    /// Puts the compact stack back in step with the selection after a size-class
+    /// change. The split layout reads `sidebarSelection` directly, so it needs
+    /// no path of its own and the path is left untouched there.
+    private func rebuildCompactPath() {
+        guard !usesSplitLayout else { return }
+        var next = NavigationPath()
+        if let sidebarSelection { next.append(sidebarSelection) }
+        path = next
+    }
+
+    private func select(_ selection: SidebarSelection) {
+        sidebarSelection = selection
+        var next = NavigationPath()
+        next.append(selection)
+        path = next
     }
 
     private var usesSplitLayout: Bool {
@@ -66,9 +93,7 @@ struct ProgramsView: View {
         NavigationStack(path: $path) {
             List {
                 Section {
-                    NavigationLink {
-                        ExercisePickerView()
-                    } label: {
+                    pushRow(.library) {
                         Label("Exercise Library", systemImage: "figure.strengthtraining.traditional")
                     }
                     importButton
@@ -78,8 +103,8 @@ struct ProgramsView: View {
             }
             .navigationTitle("Fit Numbers")
             .inlineNavTitle()
-            .navigationDestination(for: Program.self) { program in
-                ProgramEditorView(program: program)
+            .navigationDestination(for: SidebarSelection.self) { selection in
+                destination(for: selection)
             }
             .navigationDestination(for: CatalogExercise.self) { exercise in
                 ExerciseDetailView(exercise: exercise)
@@ -95,13 +120,36 @@ struct ProgramsView: View {
                 emptyProgramsRow
             } else {
                 ForEach(programs) { program in
-                    NavigationLink(value: program) {
+                    pushRow(.program(program.persistentModelID)) {
                         programLabel(program)
                     }
                 }
                 .onDelete(perform: delete)
             }
         }
+    }
+
+    /// A row that pushes onto the compact stack. Written as a Button rather
+    /// than a NavigationLink so the choice also lands in `sidebarSelection`
+    /// and survives a size-class change.
+    private func pushRow<Content: View>(
+        _ selection: SidebarSelection,
+        @ViewBuilder label: () -> Content
+    ) -> some View {
+        Button {
+            select(selection)
+        } label: {
+            HStack {
+                label()
+                    .foregroundStyle(.primary)
+                Spacer(minLength: DS.s)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Wide / iPad
@@ -144,7 +192,17 @@ struct ProgramsView: View {
 
     @ViewBuilder
     private var splitDetail: some View {
-        switch sidebarSelection {
+        if let sidebarSelection {
+            destination(for: sidebarSelection)
+        } else {
+            welcomeDetail
+        }
+    }
+
+    /// What a selection shows — the same view in both layouts.
+    @ViewBuilder
+    private func destination(for selection: SidebarSelection) -> some View {
+        switch selection {
         case .library:
             ExercisePickerView()
         case .program(let id):
@@ -153,8 +211,6 @@ struct ProgramsView: View {
             } else {
                 welcomeDetail
             }
-        case nil:
-            welcomeDetail
         }
     }
 
@@ -224,11 +280,10 @@ struct ProgramsView: View {
         block.program = program
         program.blocks.append(block)
         context.insert(program)
-        if usesSplitLayout {
-            sidebarSelection = .program(program.persistentModelID)
-        } else {
-            path.append(program)
-        }
+        // Save first: an unsaved model's identifier is temporary, and the
+        // selection is resolved by looking the identifier up in `programs`.
+        try? context.save()
+        select(.program(program.persistentModelID))
     }
 
     private func delete(_ offsets: IndexSet) {
@@ -236,6 +291,7 @@ struct ProgramsView: View {
             let program = programs[index]
             if sidebarSelection == .program(program.persistentModelID) {
                 sidebarSelection = nil
+                path = NavigationPath()
             }
             context.delete(program)
         }

@@ -3,6 +3,7 @@
 //  fit numbersTests
 //
 //  Integration tests for the immutable SQLite catalog bundled with the app.
+//  `CatalogStore` is an actor, so every query is awaited.
 //
 
 import XCTest
@@ -15,8 +16,8 @@ final class CatalogStoreTests: XCTestCase {
         catalog = try XCTUnwrap(CatalogStore(), "The bundled catalog.sqlite should open read-only.")
     }
 
-    func testBundledCatalogHasStableIDSpace() {
-        let all = catalog.search(text: "", filter: ExerciseFilter())
+    func testBundledCatalogHasStableIDSpace() async {
+        let all = await catalog.search(text: "", filter: ExerciseFilter())
 
         XCTAssertEqual(all.count, 2_225)
         XCTAssertEqual(Set(all.map(\.id)).count, 2_225)
@@ -24,8 +25,10 @@ final class CatalogStoreTests: XCTestCase {
         XCTAssertEqual(all.map(\.id).max(), 2_225)
     }
 
-    func testKnownPermanentIDResolves() throws {
-        let exercise = try XCTUnwrap(catalog.exercise(id: 149))
+    func testKnownPermanentIDResolves() async throws {
+        // Hoisted: XCTUnwrap takes an autoclosure, which can't contain `await`.
+        let found = await catalog.exercise(id: 149)
+        let exercise = try XCTUnwrap(found)
 
         XCTAssertEqual(exercise.code, "HRK-0149")
         XCTAssertEqual(exercise.name, "Barbell Bench Press")
@@ -33,19 +36,19 @@ final class CatalogStoreTests: XCTestCase {
         XCTAssertEqual(exercise.equipmentClass, .freeWeights)
     }
 
-    func testFTSPrefixSearchFindsKnownExercise() {
-        let results = catalog.search(text: "barb ben", filter: ExerciseFilter())
+    func testFTSPrefixSearchFindsKnownExercise() async {
+        let results = await catalog.search(text: "barb ben", filter: ExerciseFilter())
 
         XCTAssertTrue(results.contains { $0.id == 149 })
     }
 
-    func testCombinedFacetsAreAppliedTogether() {
+    func testCombinedFacetsAreAppliedTogether() async {
         let filter = ExerciseFilter(
             regions: [.chest],
             classes: [.freeWeights],
             environments: [.depends]
         )
-        let results = catalog.search(text: "", filter: filter)
+        let results = await catalog.search(text: "", filter: filter)
 
         XCTAssertFalse(results.isEmpty)
         XCTAssertTrue(results.allSatisfy {
@@ -55,13 +58,30 @@ final class CatalogStoreTests: XCTestCase {
         })
     }
 
-    func testUnknownAndBulkLookups() {
-        XCTAssertNil(catalog.exercise(id: 999_999))
+    func testUnknownAndBulkLookups() async {
+        let missing = await catalog.exercise(id: 999_999)
+        XCTAssertNil(missing)
 
-        let resolved = catalog.exercises(ids: [1, 149, 2_225, 999_999])
+        let resolved = await catalog.exercises(ids: [1, 149, 2_225, 999_999])
         XCTAssertEqual(Set(resolved.keys), [1, 149, 2_225])
         XCTAssertEqual(resolved[1]?.name, "3/4 Sit-Up")
         XCTAssertEqual(resolved[2_225]?.name, "Zottman Preacher Curl")
+    }
+
+    /// A share code can reference up to 4,096 exercises, which is past SQLite's
+    /// bound-variable ceiling if the lookup is issued as a single statement.
+    func testBulkLookupChunksPastTheSQLiteVariableLimit() async {
+        let ids = Array(1...2_225)
+        let resolved = await catalog.exercises(ids: ids)
+
+        XCTAssertEqual(resolved.count, 2_225)
+        XCTAssertEqual(resolved[1]?.name, "3/4 Sit-Up")
+        XCTAssertEqual(resolved[2_225]?.name, "Zottman Preacher Curl")
+    }
+
+    func testEmptyBulkLookupHitsNoDatabase() async {
+        let resolved = await catalog.exercises(ids: [])
+        XCTAssertTrue(resolved.isEmpty)
     }
 
     func testFTSQuerySanitisesPunctuation() {

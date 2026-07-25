@@ -2,7 +2,8 @@
 //  ShareProgramView.swift
 //  fit numbers
 //
-//  Shows a program's share code as copyable text and a QR image.
+//  Shows a program's share code as copyable text and a QR image, or explains
+//  why the program is too big for one.
 //
 
 import SwiftUI
@@ -12,7 +13,13 @@ struct ShareProgramView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
 
-    private var code: String { program.shareCode }
+    /// `nil` when the program is bigger than a code can carry;
+    /// `capacityProblem` then says why.
+    private var code: String? { try? program.shareCode }
+
+    private var capacityProblem: ShareCapacityError? {
+        ShareCodec.capacityError(in: SharedProgram(from: program))
+    }
 
     private var summary: String {
         let blocks = program.blocks.count
@@ -38,42 +45,11 @@ struct ShareProgramView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, DS.s)
 
-                    if let qr = QRCode.image(from: code) {
-                        qr
-                            .interpolation(.none)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxWidth: 240, maxHeight: 240)
-                            .padding(DS.l)
-                            .background(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: DS.corner, style: .continuous))
-                            .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
-                            .accessibilityLabel("QR code for this program")
+                    if let code {
+                        codeSection(code)
+                    } else {
+                        tooLargeSection
                     }
-
-                    Text(code)
-                        .font(.system(.footnote, design: .monospaced))
-                        .textSelection(.enabled)
-                        .multilineTextAlignment(.center)
-                        .padding(DS.m)
-                        .frame(maxWidth: .infinity)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: DS.corner))
-
-                    Button {
-                        Clipboard.copy(code)
-                        withAnimation { copied = true }
-                    } label: {
-                        Label(copied ? "Copied" : "Copy code",
-                              systemImage: copied ? "checkmark" : "doc.on.doc")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-
-                    Text("Send this code by message. The other person pastes it into Fit Numbers to rebuild the program. Notes stay on your device and aren't shared.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                 }
                 .padding()
             }
@@ -85,5 +61,70 @@ struct ShareProgramView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func codeSection(_ code: String) -> some View {
+        if let qr = QRCode.image(from: code) {
+            qr
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 240, maxHeight: 240)
+                .padding(DS.l)
+                .background(.white)
+                .clipShape(RoundedRectangle(cornerRadius: DS.corner, style: .continuous))
+                .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+                .accessibilityLabel("QR code for this program")
+        }
+
+        Text(code)
+            .font(.system(.footnote, design: .monospaced))
+            .textSelection(.enabled)
+            .multilineTextAlignment(.center)
+            .padding(DS.m)
+            .frame(maxWidth: .infinity)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: DS.corner))
+
+        Button {
+            Clipboard.copy(code)
+            withAnimation { copied = true }
+        } label: {
+            Label(copied ? "Copied" : "Copy code",
+                  systemImage: copied ? "checkmark" : "doc.on.doc")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+
+        Text("Send this code by message. The other person pastes it into Fit Numbers to rebuild the program. Notes stay on your device and aren't shared.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+    }
+
+    private var tooLargeSection: some View {
+        VStack(spacing: DS.m) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 36))
+                .foregroundStyle(.orange)
+                .accessibilityHidden(true)
+
+            Text("Too big to share as a code")
+                .font(.headline)
+
+            Text(capacityProblem?.message
+                 ?? "This program is larger than a share code can carry.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            Text("Split it into smaller programs and share those separately.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .multilineTextAlignment(.center)
+        .padding(DS.l)
+        .frame(maxWidth: .infinity)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: DS.corner))
     }
 }

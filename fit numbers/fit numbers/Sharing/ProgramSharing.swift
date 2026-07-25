@@ -85,6 +85,9 @@ extension ProgrammedExercise {
 }
 
 extension Program {
-    /// The share code for this program.
-    var shareCode: String { ShareCodec.encode(SharedProgram(from: self)) }
+    /// The share code for this program. Throws `ShareCapacityError` when the
+    /// program is bigger than a code can carry.
+    var shareCode: String {
+        get throws { try ShareCodec.encode(SharedProgram(from: self)) }
+    }
 }
