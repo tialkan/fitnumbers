@@ -12,6 +12,7 @@ struct PrescriptionEditorView: View {
     @Bindable var exercise: ProgrammedExercise
     @Environment(\.catalog) private var catalog
     @Environment(\.dismiss) private var dismiss
+    @State private var exerciseName: String?
 
     var body: some View {
         NavigationStack {
@@ -56,7 +57,10 @@ struct PrescriptionEditorView: View {
                     Text("Notes stay on this device and are not included in share codes.")
                 }
             }
-            .navigationTitle(catalog?.exercise(id: exercise.catalogExerciseId)?.name ?? "Exercise")
+            .task {
+                exerciseName = await catalog?.exercise(id: exercise.catalogExerciseId)?.name
+            }
+            .navigationTitle(exerciseName ?? "Exercise")
             .inlineNavTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

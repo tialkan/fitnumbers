@@ -5,14 +5,23 @@
 //  Read-only access to the bundled catalog.sqlite (FTS5 search + faceted
 //  filtering). No third-party dependency — uses the system SQLite3 C API.
 //
+//  An actor, so queries never run on the main thread: an unfiltered search
+//  decodes all 2,225 rows, which is far too much to do while the user is
+//  typing. Callers `await` and stay responsive.
+//
 
 import Foundation
 import SQLite3
 
-private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+/// SQLite's "copy this buffer" sentinel. `nonisolated(unsafe)` because the
+/// project compiles with `-default-isolation=MainActor`, which would otherwise
+/// bind this to the main actor and put it out of reach of the `CatalogStore`
+/// actor. It is an immutable C function pointer, so sharing it is safe.
+private nonisolated(unsafe) let SQLITE_TRANSIENT =
+    unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 /// Filter selection passed to the catalog query.
-struct ExerciseFilter: Equatable, Hashable {
+struct ExerciseFilter: Equatable, Hashable, Sendable {
     var regions: Set<MuscleRegion> = []
     var classes: Set<EquipmentClass> = []
     var environments: Set<TrainingEnvironment> = []
@@ -20,8 +29,13 @@ struct ExerciseFilter: Equatable, Hashable {
     var isEmpty: Bool { regions.isEmpty && classes.isEmpty && environments.isEmpty }
 }
 
-final class CatalogStore {
+actor CatalogStore {
     private var db: OpaquePointer?
+
+    /// SQLite's compiled-in bound-variable ceiling is 999 on older builds;
+    /// `exercises(ids:)` chunks well under it rather than assuming a caller
+    /// keeps the list short.
+    private static let maxBoundVariables = 500
 
     init?() {
         guard let url = Bundle.main.url(forResource: "catalog", withExtension: "sqlite") else {
@@ -99,19 +113,28 @@ final class CatalogStore {
 
     /// Bulk lookup used by share-code import to resolve referenced ids.
     func exercises(ids: [Int]) -> [Int: CatalogExercise] {
-        guard !ids.isEmpty else { return [:] }
+        var map: [Int: CatalogExercise] = [:]
+        var start = ids.startIndex
+        while start < ids.endIndex {
+            let end = min(start + Self.maxBoundVariables, ids.endIndex)
+            lookUp(Array(ids[start..<end]), into: &map)
+            start = end
+        }
+        return map
+    }
+
+    private func lookUp(_ ids: [Int], into map: inout [Int: CatalogExercise]) {
+        guard !ids.isEmpty else { return }
         let sql = "SELECT id, code, name, alt_names, category, region, equip_class, " +
         "primary_muscles, secondary_muscles, equipment, environment, family, attribution " +
         "FROM exercise WHERE id IN (" + placeholders(ids.count) + ")"
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
         defer { sqlite3_finalize(stmt) }
         for (i, id) in ids.enumerated() { sqlite3_bind_int(stmt, Int32(i + 1), Int32(id)) }
-        var map: [Int: CatalogExercise] = [:]
         while sqlite3_step(stmt) == SQLITE_ROW {
             let ex = row(stmt); map[ex.id] = ex
         }
-        return map
     }
 
     /// Distinct source/license strings across the catalog, most common first.

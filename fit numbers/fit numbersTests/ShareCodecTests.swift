@@ -53,7 +53,7 @@ final class ShareCodecTests: XCTestCase {
                                  items: [sampleItem(149, presc: false),
                                          sampleItem(2225, presc: false)])]
         )
-        let code = ShareCodec.encode(program)
+        let code = try ShareCodec.encode(program)
         XCTAssertTrue(code.hasPrefix("FN1-"))
         XCTAssertEqual(try ShareCodec.decode(code), program)
     }
@@ -68,7 +68,7 @@ final class ShareCodecTests: XCTestCase {
                 SharedBlock(label: nil, weekday: 6, items: [sampleItem(900)])
             ]
         )
-        let code = ShareCodec.encode(program)
+        let code = try ShareCodec.encode(program)
         XCTAssertEqual(try ShareCodec.decode(code), program)
     }
 
@@ -109,11 +109,11 @@ final class ShareCodecTests: XCTestCase {
         XCTAssertLessThanOrEqual(decoded.blocks[0].label!.utf8.count, ShareCodec.maxLabel)
     }
 
-    func testChecksumRejectsCorruption() {
+    func testChecksumRejectsCorruption() throws {
         let program = SharedProgram(catalogVersion: 1, name: "Test", hasPrescription: true,
                                     blocks: [SharedBlock(label: "A", weekday: 1,
                                                          items: [sampleItem(500), sampleItem(600)])])
-        let code = ShareCodec.encode(program)
+        let code = try ShareCodec.encode(program)
         // Flip one payload character.
         var chars = Array(code)
         let idx = 6
@@ -128,6 +128,64 @@ final class ShareCodecTests: XCTestCase {
         for bad in ["", "hello", "XX1-ABC", "FN"] {
             XCTAssertThrowsError(try ShareCodec.decode(bad))
         }
+    }
+
+    // MARK: Encoder-side capacity
+
+    private func capacityProgram(blocks: Int, itemsPerBlock: Int) -> SharedProgram {
+        SharedProgram(
+            catalogVersion: 1, name: "Cap", hasPrescription: false,
+            blocks: (0..<blocks).map { _ in
+                SharedBlock(label: nil, weekday: nil,
+                            items: (0..<itemsPerBlock).map { sampleItem($0 % 2225 + 1, presc: false) })
+            }
+        )
+    }
+
+    /// The decoder refuses more than `maxBlocks`, so the encoder must refuse to
+    /// mint such a code rather than hand the user one nobody can import.
+    func testEncodeRejectsTooManyBlocks() {
+        let over = capacityProgram(blocks: ShareCodec.maxBlocks + 1, itemsPerBlock: 1)
+        XCTAssertEqual(ShareCodec.capacityError(in: over),
+                       .tooManyBlocks(count: ShareCodec.maxBlocks + 1, limit: ShareCodec.maxBlocks))
+        XCTAssertThrowsError(try ShareCodec.encode(over)) { error in
+            XCTAssertEqual(error as? ShareCapacityError,
+                           .tooManyBlocks(count: ShareCodec.maxBlocks + 1,
+                                          limit: ShareCodec.maxBlocks))
+        }
+    }
+
+    func testEncodeRejectsTooManyItemsInOneBlock() {
+        let over = capacityProgram(blocks: 1, itemsPerBlock: ShareCodec.maxItemsPerBlock + 1)
+        XCTAssertThrowsError(try ShareCodec.encode(over)) { error in
+            XCTAssertEqual(error as? ShareCapacityError,
+                           .tooManyItemsInBlock(count: ShareCodec.maxItemsPerBlock + 1,
+                                                limit: ShareCodec.maxItemsPerBlock))
+        }
+    }
+
+    func testEncodeRejectsTooManyItemsOverall() {
+        // Each block is within its own limit; only the total breaches.
+        let blocks = ShareCodec.maxTotalItems / ShareCodec.maxItemsPerBlock + 1
+        let over = capacityProgram(blocks: blocks, itemsPerBlock: ShareCodec.maxItemsPerBlock)
+        XCTAssertThrowsError(try ShareCodec.encode(over)) { error in
+            XCTAssertEqual(error as? ShareCapacityError,
+                           .tooManyItems(count: blocks * ShareCodec.maxItemsPerBlock,
+                                         limit: ShareCodec.maxTotalItems))
+        }
+    }
+
+    /// Anything the encoder does produce must survive its own decoder — the
+    /// asymmetry this guards against is what let the app emit unimportable codes.
+    func testEncodeAcceptsExactlyTheDecoderLimits() throws {
+        let atLimit = capacityProgram(blocks: ShareCodec.maxBlocks, itemsPerBlock: 1)
+        XCTAssertNil(ShareCodec.capacityError(in: atLimit))
+        XCTAssertEqual(try ShareCodec.decode(ShareCodec.encode(atLimit)).blocks.count,
+                       ShareCodec.maxBlocks)
+
+        let fullBlock = capacityProgram(blocks: 1, itemsPerBlock: ShareCodec.maxItemsPerBlock)
+        XCTAssertEqual(try ShareCodec.decode(ShareCodec.encode(fullBlock)).blocks[0].items.count,
+                       ShareCodec.maxItemsPerBlock)
     }
 
     func testRejectsOversizedInputBeforeDecoding() {
@@ -210,7 +268,7 @@ final class ShareCodecTests: XCTestCase {
         let program = SharedProgram(catalogVersion: 1, name: "Zero One", hasPrescription: true,
                                     blocks: [SharedBlock(label: "L0", weekday: 2,
                                                          items: [sampleItem(1234)])])
-        let code = ShareCodec.encode(program)
+        let code = try ShareCodec.encode(program)
         // User retypes with lowercase and spaces (keeps the FN1 prefix intact).
         let body = code.dropFirst(4).lowercased()
         let spaced = stride(from: 0, to: body.count, by: 4).map { i -> String in
@@ -222,11 +280,11 @@ final class ShareCodecTests: XCTestCase {
         XCTAssertEqual(try ShareCodec.decode(messy), program)
     }
 
-    func testLargeProgramStaysCompact() {
+    func testLargeProgramStaysCompact() throws {
         let items = (0..<40).map { sampleItem($0 % 2225 + 1) }
         let program = SharedProgram(catalogVersion: 1, name: "Big", hasPrescription: true,
                                     blocks: [SharedBlock(label: "All", weekday: nil, items: items)])
-        let code = ShareCodec.encode(program)
+        let code = try ShareCodec.encode(program)
         // Compression should keep 40 fully-prescribed exercises well under 400 chars.
         XCTAssertLessThan(code.count, 400)
     }

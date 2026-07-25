@@ -2,8 +2,8 @@
 //  ProgramEditorView.swift
 //  fit numbers
 //
-//  Build and edit a program: rename, manage blocks (day/section), add and
-//  reorder exercises, edit prescriptions, and group into supersets/circuits.
+//  Build and edit a program: rename, manage blocks (day/section), add, reorder
+//  and remove exercises, edit prescriptions, and group into supersets/circuits.
 //
 
 import SwiftUI
@@ -14,10 +14,26 @@ struct ProgramEditorView: View {
     @Environment(\.catalog) private var catalog
     @Environment(\.modelContext) private var context
 
-    @State private var addingTo: Block?
-    @State private var editing: ProgrammedExercise?
+    /// One presentation source. Three stacked `.sheet` modifiers can race each
+    /// other and re-trigger the off-window large-title snapshot warning that
+    /// `ProgramsView` was already restructured to avoid.
+    private enum ActiveSheet: Identifiable {
+        case share
+        case addExercise(Block)
+        case prescription(ProgrammedExercise)
+
+        var id: String {
+            switch self {
+            case .share:                  return "share"
+            case .addExercise(let block): return "add-\(block.id)"
+            case .prescription(let item): return "prescription-\(item.id)"
+            }
+        }
+    }
+
+    @State private var activeSheet: ActiveSheet?
+    @State private var blockPendingDeletion: Block?
     @State private var resolved: [Int: CatalogExercise] = [:]
-    @State private var showShare = false
 
     private static let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
@@ -46,23 +62,39 @@ struct ProgramEditorView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    showShare = true
+                    activeSheet = .share
                 } label: {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
                 .disabled(program.blocks.allSatisfy { $0.items.isEmpty })
             }
         }
-        .sheet(isPresented: $showShare) {
-            ShareProgramView(program: program)
-        }
-        .sheet(item: $addingTo) { block in
-            AddExerciseSheet { picked in
-                addExercise(picked.id, to: block)
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .share:
+                ShareProgramView(program: program)
+            case .addExercise(let block):
+                AddExerciseSheet { picked in
+                    addExercise(picked.id, to: block)
+                }
+            case .prescription(let item):
+                PrescriptionEditorView(exercise: item)
             }
         }
-        .sheet(item: $editing) { ex in
-            PrescriptionEditorView(exercise: ex)
+        .confirmationDialog(
+            "Delete “\(blockPendingDeletion?.displayTitle ?? "")”?",
+            isPresented: Binding(
+                get: { blockPendingDeletion != nil },
+                set: { if !$0 { blockPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: blockPendingDeletion
+        ) { block in
+            Button("Delete Block", role: .destructive) { deleteBlock(block) }
+            Button("Cancel", role: .cancel) { blockPendingDeletion = nil }
+        } message: { block in
+            let n = block.items.count
+            Text("This also removes \(n) exercise\(n == 1 ? "" : "s").")
         }
         .task(id: allIDs) { await resolveNames() }
     }
@@ -79,7 +111,7 @@ struct ProgramEditorView: View {
             .onDelete { deleteItems(in: block, at: $0) }
 
             Button {
-                addingTo = block
+                activeSheet = .addExercise(block)
             } label: {
                 Label("Add exercise", systemImage: "plus.circle")
             }
@@ -88,6 +120,7 @@ struct ProgramEditorView: View {
                 TextField("Block name", text: bindingForLabel(block))
                 Spacer()
                 weekdayMenu(block)
+                blockMenu(block)
             }
         } footer: {
             if block.items.isEmpty {
@@ -100,7 +133,7 @@ struct ProgramEditorView: View {
     private func exerciseRow(_ item: ProgrammedExercise, in block: Block) -> some View {
         let ex = resolved[item.catalogExerciseId]
         Button {
-            editing = item
+            activeSheet = .prescription(item)
         } label: {
             HStack(spacing: DS.m) {
                 VStack(alignment: .leading, spacing: DS.xs) {
@@ -168,6 +201,31 @@ struct ProgramEditorView: View {
         }
     }
 
+    private func blockMenu(_ block: Block) -> some View {
+        let blocks = program.orderedBlocks
+        let idx = blocks.firstIndex { $0.id == block.id }
+        return Menu {
+            if let idx, idx > 0 {
+                Button {
+                    moveBlock(block, by: -1)
+                } label: { Label("Move up", systemImage: "arrow.up") }
+            }
+            if let idx, idx < blocks.count - 1 {
+                Button {
+                    moveBlock(block, by: 1)
+                } label: { Label("Move down", systemImage: "arrow.down") }
+            }
+            Button(role: .destructive) {
+                requestDeleteBlock(block)
+            } label: { Label("Delete block", systemImage: "trash") }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.body)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityLabel("Actions for \(block.displayTitle)")
+    }
+
     // MARK: - Bindings & mutations
 
     private func bindingForLabel(_ block: Block) -> Binding<String> {
@@ -183,18 +241,51 @@ struct ProgramEditorView: View {
 
     private func resolveNames() async {
         let ids = Array(Set(allIDs))
-        resolved = catalog?.exercises(ids: ids) ?? [:]
+        resolved = await catalog?.exercises(ids: ids) ?? [:]
     }
 
+    // MARK: Blocks
+
     private func addBlock() {
-        let block = Block(order: program.blocks.count, label: "Day \(program.blocks.count + 1)")
+        let block = Block(order: program.nextBlockOrder,
+                          label: "Day \(program.blocks.count + 1)")
         block.program = program
         program.blocks.append(block)
         touch()
     }
 
+    private func moveBlock(_ block: Block, by delta: Int) {
+        var blocks = program.orderedBlocks
+        guard let idx = blocks.firstIndex(where: { $0.id == block.id }) else { return }
+        let target = idx + delta
+        guard blocks.indices.contains(target) else { return }
+        blocks.swapAt(idx, target)
+        for (i, b) in blocks.enumerated() { b.order = i }
+        touch()
+    }
+
+    /// Deleting an empty block is trivially undoable by adding another, so only
+    /// a block that would take exercises with it asks for confirmation.
+    private func requestDeleteBlock(_ block: Block) {
+        if block.items.isEmpty {
+            deleteBlock(block)
+        } else {
+            blockPendingDeletion = block
+        }
+    }
+
+    private func deleteBlock(_ block: Block) {
+        let id = block.id
+        context.delete(block)          // cascades to the block's exercises
+        program.renumberBlocks(excluding: [id])
+        blockPendingDeletion = nil
+        touch()
+    }
+
+    // MARK: Exercises
+
     private func addExercise(_ catalogId: Int, to block: Block) {
-        let item = ProgrammedExercise(order: block.items.count, catalogExerciseId: catalogId)
+        let item = ProgrammedExercise(order: block.nextItemOrder, catalogExerciseId: catalogId)
         item.block = block
         block.items.append(item)
         touch()
@@ -220,27 +311,32 @@ struct ProgramEditorView: View {
 
     private func deleteItems(in block: Block, at offsets: IndexSet) {
         let items = block.orderedItems
-        for i in offsets { context.delete(items[i]) }
-        touch()
+        delete(Set(offsets.map { items[$0].id }), from: block)
     }
 
     private func remove(_ item: ProgrammedExercise, from block: Block) {
-        context.delete(item)
+        delete([item.id], from: block)
+    }
+
+    /// Deletes items and closes the gaps they leave in `order`.
+    private func delete(_ ids: Set<PersistentIdentifier>, from block: Block) {
+        for item in block.orderedItems where ids.contains(item.id) {
+            context.delete(item)
+        }
+        block.renumberItems(excluding: ids)
         touch()
     }
 
+    // MARK: Grouping
+
     private func group(_ item: ProgrammedExercise, with previous: ProgrammedExercise, as type: GroupType) {
-        let gid = previous.groupId ?? nextGroupId()
+        guard let gid = previous.groupId
+                ?? program.nextGroupId(limit: ShareCodec.maxGroupId) else { return }
         previous.groupId = gid
         previous.groupType = type
         item.groupId = gid
         item.groupType = type
         touch()
-    }
-
-    private func nextGroupId() -> Int {
-        let existing = program.blocks.flatMap { $0.items.compactMap(\.groupId) }
-        return (existing.max() ?? 0) + 1
     }
 
     private func touch() { program.updatedAt = .now }
