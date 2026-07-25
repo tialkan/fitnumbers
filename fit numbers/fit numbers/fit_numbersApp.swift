@@ -24,16 +24,7 @@ struct fit_numbersApp: App {
         WindowGroup {
             content
                 .environment(\.catalog, catalog)
-                .task { startAdsIfNeeded() }
         }
-    }
-
-    /// Consent first, then the ad SDK. Kept here so it runs once per launch
-    /// rather than per screen.
-    private func startAdsIfNeeded() {
-        #if os(iOS)
-        AdConsent.shared.startIfNeeded()
-        #endif
     }
 
     @ViewBuilder
@@ -42,7 +33,6 @@ struct fit_numbersApp: App {
         case .ready(let container):
             ProgramsView()
                 .modelContainer(container)
-                .withAdBanner()
 
         case .temporary(let container, let error):
             if acceptedTemporaryStore {
@@ -53,7 +43,6 @@ struct fit_numbersApp: App {
                     temporaryStoreBanner
                     ProgramsView()
                         .modelContainer(container)
-                        .withAdBanner()
                 }
             } else {
                 StoreFailureView(

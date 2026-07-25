@@ -13,14 +13,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var attributions: [String] = []
 
-    /// Re-opens Google's consent form so the user can change their mind. On
-    /// platforms without the ad SDK there is nothing to show.
-    private func showPrivacyOptions() async {
-        #if os(iOS)
-        await AdConsent.shared.presentPrivacyOptions()
-        #endif
-    }
-
     private var appVersion: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
@@ -37,18 +29,16 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("Your programs, blocks and notes stay on this device. Fit Numbers has no account and no server of its own, and nothing you create is uploaded.")
+                    Text("Fit Numbers works entirely on your device. It has no account, no server, no ads and no internet connection. Nothing you create is uploaded.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Text("The app is free because it shows a banner ad. Ads are served by Google, which contacts its own servers and receives device and ad-interaction data. You can change your ad-personalisation choice at any time below.")
+                    Text("The camera is used only to read a program QR code, and only while that screen is open. No image is stored or sent anywhere.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Button("Ad privacy choices") { Task { await showPrivacyOptions() } }
-                        .font(.footnote)
                 } header: {
                     Text("Privacy").dsSectionHeader()
                 } footer: {
-                    Text("Nothing you build is shared. The advertising SDK is the only part of the app that uses the network.")
+                    Text("No data is collected. Programs and notes are stored only on this device.")
                 }
                 .glassListSection()
 
