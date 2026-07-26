@@ -1,0 +1,477 @@
+{
+  "aliases": [
+    {
+      "id": 149,
+      "add": ["BB", "BP"],
+      "why": "barbell gym shorthand"
+    },
+    {
+      "id": 154,
+      "add": ["BB", "BOR"],
+      "why": "barbell and bent-over-row gym shorthand"
+    },
+    {
+      "id": 159,
+      "add": ["BB"],
+      "why": "barbell gym shorthand"
+    },
+    {
+      "id": 161,
+      "add": ["BB", "DL"],
+      "why": "barbell gym shorthand"
+    },
+    {
+      "id": 185,
+      "add": ["Hipthrust", "Kalça İtiş"],
+      "why": "joined spelling and Turkish movement name"
+    },
+    {
+      "id": 254,
+      "add": ["BB", "OHP"],
+      "why": "barbell overhead-press shorthand"
+    },
+    {
+      "id": 269,
+      "add": ["BB"],
+      "why": "barbell gym shorthand"
+    },
+    {
+      "id": 310,
+      "add": ["Battle", "Halat Dalgası"],
+      "why": "Battle prefix repairs both Battle Rope and Battle Ropes against the existing Battling Ropes name; Turkish movement name"
+    },
+    {
+      "id": 371,
+      "add": ["Burpi", "Kardiyo"],
+      "why": "Turkish phonetic spelling and Turkish training-category search"
+    },
+    {
+      "id": 388,
+      "add": ["Cablecrossover", "Kablo Çapraz"],
+      "why": "joined spelling and Turkish movement names"
+    },
+    {
+      "id": 463,
+      "add": ["Latpulldown", "Üstten Çekiş"],
+      "why": "joined brand-neutral machine name and Turkish movement names"
+    },
+    {
+      "id": 599,
+      "add": ["Chinup", "Ters Tutuş Barfiks"],
+      "why": "joined spelling is a measured zero-hit query; Turkish grip-specific name"
+    },
+    {
+      "id": 696,
+      "add": ["DB", "BP"],
+      "why": "dumbbell gym shorthand"
+    },
+    {
+      "id": 700,
+      "add": ["DB", "BOR"],
+      "why": "dumbbell and bent-over-row gym shorthand"
+    },
+    {
+      "id": 705,
+      "add": ["DB"],
+      "why": "dumbbell gym shorthand"
+    },
+    {
+      "id": 719,
+      "add": ["DB", "DL"],
+      "why": "dumbbell gym shorthand"
+    },
+    {
+      "id": 931,
+      "add": ["DB", "OHP"],
+      "why": "dumbbell overhead-press shorthand"
+    },
+    {
+      "id": 943,
+      "add": ["DB"],
+      "why": "dumbbell gym shorthand"
+    },
+    {
+      "id": 1005,
+      "add": ["Eliptik Bisiklet"],
+      "why": "Turkish cardio-machine name"
+    },
+    {
+      "id": 1065,
+      "add": ["Facepull", "Yüze Çekiş", "Arka Omuz Çekiş"],
+      "why": "joined spelling and Turkish movement names"
+    },
+    {
+      "id": 1066,
+      "add": ["Farmer's Walk", "Farmer Carry", "Çiftçi Yürüyüşü"],
+      "why": "punctuation-safe common names, carry synonym, and Turkish movement name"
+    },
+    {
+      "id": 1127,
+      "add": ["Donkey Kick", "Eşek Tekmesi"],
+      "why": "common alternative name for the bodyweight glute kickback"
+    },
+    {
+      "id": 1128,
+      "add": ["GHR", "Gluteham Raise"],
+      "why": "gym abbreviation and joined spelling"
+    },
+    {
+      "id": 1129,
+      "add": ["KB"],
+      "why": "kettlebell gym shorthand"
+    },
+    {
+      "id": 1130,
+      "add": ["Goodmorning", "Günaydın Egzersizi", "Gunaydin Egzersizi"],
+      "why": "joined spelling and Turkish movement name"
+    },
+    {
+      "id": 1139,
+      "add": ["Hacksquat", "Hack Squat Makinesi"],
+      "why": "joined spelling and Turkish machine wording"
+    },
+    {
+      "id": 1143,
+      "add": ["Çekiç Curl", "Pazu"],
+      "why": "Turkish movement and muscle names"
+    },
+    {
+      "id": 1159,
+      "add": ["HLR", "Asılı Bacak Kaldırma", "Asili Bacak Kaldirma", "Karın", "Karin"],
+      "why": "gym abbreviation and Turkish movement/muscle names"
+    },
+    {
+      "id": 1257,
+      "add": ["Koşu Bandı", "Kosu Bandi"],
+      "why": "Turkish treadmill name"
+    },
+    {
+      "id": 1302,
+      "add": ["KB", "Kettlebell Salınım", "Kettlebell Salinim"],
+      "why": "kettlebell gym shorthand and Turkish movement name"
+    },
+    {
+      "id": 1307,
+      "add": ["KB", "OHP"],
+      "why": "kettlebell overhead-press shorthand"
+    },
+    {
+      "id": 1346,
+      "add": ["Legpress", "Bacak İtiş"],
+      "why": "joined spelling and Turkish machine names"
+    },
+    {
+      "id": 1479,
+      "add": ["Pec Deck", "Pecdeck", "Kelebek Makinesi", "Göğüs Kelebek"],
+      "why": "measured zero-hit brand-neutral machine name, joined spelling, and Turkish names"
+    },
+    {
+      "id": 1508,
+      "add": ["Dağ Tırmanışı", "Kardiyo"],
+      "why": "Turkish movement and training-category names"
+    },
+    {
+      "id": 1600,
+      "add": ["Tahta Duruşu", "Karın", "Karin"],
+      "why": "Turkish movement and muscle names"
+    },
+    {
+      "id": 1620,
+      "add": ["Preachercurl", "Scott Curl", "Sehpa Curl", "Pazu"],
+      "why": "joined spelling, common alternative name, and Turkish gym wording"
+    },
+    {
+      "id": 1633,
+      "add": ["Pullup", "Barfiks", "Sırt", "Sirt"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 1643,
+      "add": ["Pushup", "Şınav", "Sinav", "Göğüs"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 1732,
+      "add": ["RDL", "Romanian DL", "Romen Deadlift", "Rumen Deadlift"],
+      "why": "measured zero-hit gym abbreviation and common Turkish spellings"
+    },
+    {
+      "id": 1745,
+      "add": ["Rowing Machine", "Rowingmachine", "Kürek Makinesi"],
+      "why": "brand-neutral cardio-machine name, joined spelling, and Turkish name"
+    },
+    {
+      "id": 1750,
+      "add": ["RussianTwist", "Rus Dönüşü", "Karın", "Karin"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 1863,
+      "add": ["Situp", "Mekik", "Karın", "Karin"],
+      "why": "joined spelling is a measured zero-hit query; Turkish movement/muscle names"
+    },
+    {
+      "id": 1890,
+      "add": ["Sledpush", "Kızak İtiş", "Kizak Itis", "Bacak"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 2057,
+      "add": ["Sabit Bisiklet", "Kondisyon Bisikleti", "Kardiyo"],
+      "why": "Turkish cardio-machine and training-category names"
+    },
+    {
+      "id": 2227,
+      "add": ["Arnoldpress", "Omuz"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 2228,
+      "add": ["BP", "Benchpress", "Flat Bench", "Göğüs"],
+      "why": "gym abbreviation, joined spelling, common flat-bench name, and Turkish muscle name"
+    },
+    {
+      "id": 2230,
+      "add": ["BOR", "Bentover Row", "Eğilerek Çekiş", "Sırt", "Sirt"],
+      "why": "measured zero-hit gym abbreviation, joined spelling, and Turkish names"
+    },
+    {
+      "id": 2231,
+      "add": ["Bicepcurl", "Kol Bükme", "Biseps", "Pazu"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 2233,
+      "add": ["Chestpress", "Göğüs İtiş"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 2234,
+      "add": ["CGBP", "Closegrip Bench Press", "Dar Tutuş Bench Press", "Arka Kol"],
+      "why": "measured zero-hit gym abbreviation, joined spelling, and Turkish movement/muscle names"
+    },
+    {
+      "id": 2236,
+      "add": ["BP", "Negatif Bench Press", "Alt Göğüs Press"],
+      "why": "gym shorthand and Turkish common names"
+    },
+    {
+      "id": 2240,
+      "add": ["Frontraise", "Öne Açış", "One Acis", "Omuz"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 2244,
+      "add": ["BP", "Eğimli Bench Press", "Üst Göğüs Press"],
+      "why": "gym shorthand and Turkish common names"
+    },
+    {
+      "id": 2250,
+      "add": ["JMPress"],
+      "why": "joined spelling; split JM press already matches"
+    },
+    {
+      "id": 2252,
+      "add": ["Lateralraise", "Yana Açış", "Yana Acis", "Omuz"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 2253,
+      "add": ["Legextension", "Bacak Açma", "Ön Bacak Makinesi"],
+      "why": "joined spelling and Turkish machine/muscle names"
+    },
+    {
+      "id": 2272,
+      "add": ["Reversefly", "Ters Fly", "Arka Omuz Açış", "Arka Omuz Acis"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 2276,
+      "add": ["Reversewristcurl", "Ters Bilek Curl", "Ön Kol"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 2285,
+      "add": ["Seatedrow", "Oturarak Çekiş", "Sırt", "Sirt"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 2289,
+      "add": ["OHP", "Overheadpress", "Shoulderpress", "Baş Üstü Press", "Omuz"],
+      "why": "measured zero-hit gym abbreviation, joined spellings, and Turkish names"
+    },
+    {
+      "id": 2293,
+      "add": ["Bulgarian", "Bacak"],
+      "why": "measured zero-hit universal alternative names and Turkish muscle name"
+    },
+    {
+      "id": 2296,
+      "add": ["Calfraise", "Baldır Kaldırma", "Baldir Kaldirma", "Parmak Ucu Yükselme"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 2299,
+      "add": ["Stepup", "Basamak Çıkma", "Basamak Cikma", "Bacak"],
+      "why": "joined spelling is a measured zero-hit query; Turkish names"
+    },
+    {
+      "id": 2300,
+      "add": ["SLDL", "Stiffleg Deadlift", "Düz Bacak Deadlift", "Arka Bacak"],
+      "why": "measured zero-hit gym abbreviation, joined spelling, and Turkish names"
+    },
+    {
+      "id": 2302,
+      "add": ["Tricepsextension", "Arka Kol Açma", "Triseps Açma"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 2304,
+      "add": ["Uprightrow", "Dik Çekiş", "Çeneye Çekiş", "Omuz"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    },
+    {
+      "id": 2305,
+      "add": ["Wristcurl", "Bilek Bükme", "Ön Kol"],
+      "why": "joined spelling and Turkish movement/muscle names"
+    }
+  ],
+  "new_rows": [
+    {
+      "id": 2306,
+      "code": "HRK-2306",
+      "name": "Deadlift",
+      "alt_names": "Dead Lift|DL|Yerden Çekiş|Bacak",
+      "category": "Strength",
+      "region": "Upper legs",
+      "equip_class": "Machine / cable",
+      "primary_muscles": "Lower back|Glutes",
+      "secondary_muscles": "Calves|Lower back|Hamstrings|Glutes|Lats|Middle back|Forearms|Quadriceps|Traps",
+      "equipment": "Barbell|Cable|Dumbbell|Plate-loaded / leverage machine|Smith machine",
+      "environment": "Depends on equipment/space|Usually gym|Home (with equipment)",
+      "family": "Hip dominant / hinge",
+      "attribution": "Generic variant compiled by Fit Numbers from the entries above.",
+      "variant_ids": [161, 391, 719, 1361, 1904],
+      "why": "five existing equipment variants; the unsplit base name is absent and dead lift currently returns zero"
+    },
+    {
+      "id": 2307,
+      "code": "HRK-2307",
+      "name": "Squat",
+      "alt_names": "Çömelme|Bacak",
+      "category": "Strength",
+      "region": "Upper legs",
+      "equip_class": "Free weights",
+      "primary_muscles": "Quadriceps|Glutes",
+      "secondary_muscles": "Calves|Lower back|Hamstrings|Glutes|Quadriceps",
+      "equipment": "Barbell|No equipment|Dumbbell|Machine|Smith machine",
+      "environment": "Depends on equipment/space|Home (no equipment)|Home (with equipment)|Usually gym",
+      "family": "Knee dominant / squat-lunge",
+      "attribution": "Generic variant compiled by Fit Numbers from the entries above.",
+      "variant_ids": [269, 348, 943, 1936, 1954],
+      "why": "five existing bodyweight, free-weight, and machine variants; no exact generic Squat row exists"
+    },
+    {
+      "id": 2308,
+      "code": "HRK-2308",
+      "name": "Leg Curl",
+      "alt_names": "Legcurl|Hamstring Curl|Arka Bacak Makinesi",
+      "category": "Strength",
+      "region": "Upper legs",
+      "equip_class": "Machine / cable",
+      "primary_muscles": "Hamstrings",
+      "secondary_muscles": "Calves|Glutes",
+      "equipment": "Exercise ball|Plate-loaded / leverage machine|Machine",
+      "environment": "Home (with equipment)|Usually gym",
+      "family": "Arm isolation",
+      "attribution": "Generic variant compiled by Fit Numbers from the entries above.",
+      "variant_ids": [80, 1378, 1409, 1784, 2033],
+      "why": "five existing ball, lying, seated, and standing equipment variants; no exact generic Leg Curl row exists"
+    },
+    {
+      "id": 2309,
+      "code": "HRK-2309",
+      "name": "Skull Crusher",
+      "alt_names": "Skullcrusher|Alın Press|Alin Press|Fransız Press|Fransiz Press|Arka Kol",
+      "category": "Strength",
+      "region": "Upper arms",
+      "equip_class": "Free weights",
+      "primary_muscles": "Triceps",
+      "secondary_muscles": "Forearms|Shoulders",
+      "equipment": "Resistance band|Barbell|Bench|Dumbbell|EZ curl bar",
+      "environment": "Home (with equipment)|Depends on equipment/space",
+      "family": "Arm isolation",
+      "attribution": "Generic variant compiled by Fit Numbers from the entries above.",
+      "variant_ids": [126, 206, 942, 1063],
+      "why": "four existing band, barbell, dumbbell, and EZ-bar variants; split and joined searches currently return disjoint subsets"
+    },
+    {
+      "id": 2310,
+      "code": "HRK-2310",
+      "name": "Glute Bridge",
+      "alt_names": "Glutebridge|Kalça Köprüsü",
+      "category": "Calisthenics",
+      "region": "Upper legs",
+      "equip_class": "Bodyweight",
+      "primary_muscles": "Glutes",
+      "secondary_muscles": "Calves|Lower back|Hamstrings|Core",
+      "equipment": "Barbell|Bodyweight",
+      "environment": "Depends on equipment/space|Home (no equipment)",
+      "family": "Hip isolation",
+      "attribution": "Generic variant compiled by Fit Numbers from the entries above.",
+      "variant_ids": [178, 1126, 1443],
+      "why": "three existing barbell and bodyweight variants; no exact equipment-agnostic Glute Bridge row exists"
+    },
+    {
+      "id": 2311,
+      "code": "HRK-2311",
+      "name": "Lunge",
+      "alt_names": "Hamle Egzersizi|Öne Adım|One Adim|Bacak",
+      "category": "Strength",
+      "region": "Upper legs",
+      "equip_class": "Free weights",
+      "primary_muscles": "Glutes|Quadriceps",
+      "secondary_muscles": "Calves|Hamstrings|Glutes|Quadriceps",
+      "equipment": "Barbell|No equipment|Dumbbell|Kettlebell|Bodyweight",
+      "environment": "Depends on equipment/space|Home (no equipment)|Home (with equipment)",
+      "family": "Knee dominant / squat-lunge",
+      "attribution": "Generic variant compiled by Fit Numbers from the entries above.",
+      "variant_ids": [197, 358, 786, 1283, 2150],
+      "why": "five existing bodyweight, barbell, dumbbell, and kettlebell variants; no exact generic Lunge row exists"
+    }
+  ],
+  "validation": {
+    "alias_ids": {
+      "status": "PASS",
+      "detail": "All 67 alias records reference existing ids in 1–2305."
+    },
+    "new_ids": {
+      "status": "PASS",
+      "detail": "New ids are contiguous from 2306 through 2311 and none exists in the source catalogue."
+    },
+    "new_name_uniqueness": {
+      "status": "PASS",
+      "detail": "No new name collides case-insensitively with any of the 2,305 existing names."
+    },
+    "alias_utility": {
+      "status": "PASS",
+      "detail": "All 187 proposed alias strings were checked against their target row with the app-equivalent FTS query; none was already matched by that row."
+    },
+    "variant_evidence": {
+      "status": "PASS",
+      "detail": "Every new row has at least three existing variant_ids; modal region/category/family and all required unions were verified from those rows."
+    },
+    "closed_vocabularies": {
+      "status": "PASS",
+      "detail": "Every new region and equip_class belongs to the supplied closed lists."
+    },
+    "search_smoke_tests": {
+      "status": "PASS",
+      "detail": "In an in-memory rebuilt FTS index: chinup 0→1, OHP 0→4, RDL 0→1, SLDL 0→1, db press 1→3, dead lift 0→1, pec deck 0→1, Bulgarian split squat 0→1, göğüs 0→6, sırt 0→3, omuz 0→7, karın 0→4, arka kol 0→3, ön bacak 0→2, arka bacak 0→2, baldır 0→1, barfiks 0→2, koşu bandı 0→1, kürek makinesi 0→1."
+    },
+    "unicode_note": {
+      "status": "WORKAROUND INCLUDED",
+      "detail": "SQLite unicode61 remove_diacritics 2 does not fold Turkish dotless ı to i. Because the app folds ı→i in queries, aliases containing ı include both normal Turkish spelling and an i-folded search form."
+    }
+  }
+}
