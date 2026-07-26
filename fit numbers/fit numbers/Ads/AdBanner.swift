@@ -143,10 +143,16 @@ struct AdBannerBar: View {
 #endif
 
 extension View {
-    /// Pins the banner under the content without letting it overlap: the bar
-    /// is a safe-area inset, so lists scroll to just above the ad rather than
-    /// underneath it.
+    /// Puts the banner below the content and gives it real layout space.
+    ///
+    /// Stacked rather than a safe-area inset: the inset is applied outside the
+    /// navigation stack, so the List inside never receives the bottom inset
+    /// and its last rows end up hidden behind the ad with no way to scroll to
+    /// them. A VStack costs the height honestly instead.
     func withAdBanner() -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { AdBannerBar() }
+        VStack(spacing: 0) {
+            self
+            AdBannerBar()
+        }
     }
 }

@@ -165,6 +165,16 @@ struct ProgramEditorView: View {
                             .foregroundStyle(.secondary)
                             .dsNumeric()
                     }
+                    // A note is only worth writing if you can see it without
+                    // opening the exercise, so it sits right under the row.
+                    if let note = item.note, !note.isEmpty {
+                        Text(note)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .italic()
+                            .lineLimit(3)
+                            .multilineTextAlignment(.leading)
+                    }
                 }
                 Spacer(minLength: DS.s)
                 Image(systemName: "chevron.right")

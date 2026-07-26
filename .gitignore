@@ -31,3 +31,6 @@ __pycache__/
 
 # Large spreadsheet-inspection scratch output (the source workbook remains tracked)
 *.inspect.ndjson
+
+# Python bytecode from the catalogue tools
+Tools/__pycache__/

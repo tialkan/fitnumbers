@@ -37,6 +37,62 @@ REGION = {
     "": "Unspecified",   # 733 rows carry no body region in the source
 }
 
+# Five source rows carry "45в°" where "45°" was meant — a degree sign that was
+# encoded as UTF-8 and then read back as CP1251, leaving a stray Cyrillic "в"
+# in names the user actually sees ("Sled 45в° Calf Press").
+MOJIBAKE = {
+    "в°": "°",
+}
+
+
+# Almost nobody searches for "Barbell Bench Press" — they type "bench press".
+# Every leading equipment qualifier is stripped to produce a search alias, so
+# the short form finds the exercise without anyone typing the equipment.
+#
+# These are aliases, deliberately not separate catalogue entries: 294 of the
+# 1,109 shortenable names collapse onto only 109 short forms ("Bench Press"
+# alone covers seven exercises, from band to Smith machine). A row called
+# "Bench Press" would be ambiguous in the list and, worse, would throw away the
+# equipment when a program is shared. As an alias the short form matches all
+# seven and each exercise keeps its own identity.
+NAME_PREFIXES = sorted(
+    [
+        "barbell", "dumbbell", "cable", "machine", "smith machine", "smith",
+        "kettlebell", "band", "resistance band", "ez barbell", "ez-bar",
+        "olympic barbell", "lever", "sled", "weighted", "assisted",
+        "bodyweight", "trap bar", "landmine", "medicine ball", "stability ball",
+        "exercise ball", "bosu ball", "suspension", "roller", "wheel",
+    ],
+    key=len,
+    reverse=True,
+)
+
+
+def short_name(name: str) -> "str | None":
+    """The name with leading equipment qualifiers removed, or None if that
+    leaves nothing new to search for."""
+    stripped = name
+    changed = True
+    while changed:
+        changed = False
+        for prefix in NAME_PREFIXES:
+            if stripped.lower().startswith(prefix + " "):
+                stripped = stripped[len(prefix) + 1:]
+                changed = True
+    stripped = stripped.strip()
+    if not stripped or stripped.lower() == name.lower():
+        return None
+    # A one-word leftover like "Press" is too generic to help anyone.
+    return stripped if len(stripped.split()) > 1 else None
+
+
+def clean_text(value: str) -> str:
+    """Repair known encoding damage in a user-visible string."""
+    for bad, good in MOJIBAKE.items():
+        value = value.replace(bad, good)
+    return value
+
+
 # 733 of the 2,225 source rows (every one of them from Exercemus) have an empty
 # "Ana Bölge" but a perfectly good primary-muscle list, which left a third of the
 # catalog filtered out of the muscle-group facet and labelled "Unspecified" in
@@ -54,21 +110,6 @@ REGION = {
 #                 belongs to the region literally named for it.
 #   Neck       -> no labelled row uses it as a primary muscle, so there was
 #                 nothing to infer from.
-# Five source rows carry "45в°" where "45°" was meant — a degree sign that was
-# encoded as UTF-8 and then read back as CP1251, leaving a stray Cyrillic "в"
-# in names the user actually sees ("Sled 45в° Calf Press").
-MOJIBAKE = {
-    "в°": "°",
-}
-
-
-def clean_text(value: str) -> str:
-    """Repair known encoding damage in a user-visible string."""
-    for bad, good in MOJIBAKE.items():
-        value = value.replace(bad, good)
-    return value
-
-
 REGION_FROM_MUSCLE = {
     "Quadriceps": "Upper legs",
     "Hamstrings": "Upper legs",
@@ -204,6 +245,76 @@ def map_many(table, values, field):
     return out
 
 
+def add_generic_entries(db, next_id):
+    """Add one equipment-agnostic entry per movement that has several
+    equipment variants.
+
+    "Bench Press" is a real thing to want in a program: seven catalogue rows
+    are a bench press with a different implement, and someone who does not
+    care which bar it was should be able to say so. These entries are derived,
+    not padding — a movement only gets one when at least two variants of it
+    exist, so the 815 names that shorten uniquely are deliberately skipped.
+    Adding "Lateral Raise" beside the single "Cable Lateral Raise" would show
+    the same exercise twice and grow the count without adding anything.
+
+    New ids are appended after the highest existing one and never reuse a
+    number, so share codes written before this ran still resolve.
+    """
+    rows = db.execute(
+        "SELECT id, name, category, region, equip_class, primary_muscles,"
+        " secondary_muscles, equipment, environment, family FROM exercise"
+    ).fetchall()
+    taken = {name.lower() for _, name, *_ in rows}
+
+    groups = collections.defaultdict(list)
+    for row in rows:
+        if (short := short_name(row[1])):
+            groups[short].append(row)
+
+    def modal(values):
+        return collections.Counter(values).most_common(1)[0][0]
+
+    def union(values):
+        out = []
+        for value in values:
+            for part in (value or "").split("|"):
+                if part and part not in out:
+                    out.append(part)
+        return "|".join(out)
+
+    insert = (
+        "INSERT INTO exercise (id, code, name, alt_names, category, region,"
+        " equip_class, primary_muscles, secondary_muscles, equipment,"
+        " environment, family, attribution) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    )
+    added = 0
+    for short, variants in sorted(groups.items()):
+        if len(variants) < 2 or short.lower() in taken:
+            continue
+        db.execute(insert, (
+            next_id,
+            f"HRK-{next_id:04d}",
+            short,
+            "",
+            modal(v[2] for v in variants),
+            modal(v[3] for v in variants),
+            # The variants span several equipment classes; the commonest one
+            # keeps the facet filter useful, and the equipment column below
+            # lists every implement this movement is done with.
+            modal(v[4] for v in variants),
+            union(v[5] for v in variants),
+            union(v[6] for v in variants),
+            union(v[7] for v in variants),
+            union(v[8] for v in variants),
+            modal(v[9] for v in variants),
+            # Derived here rather than taken from a source, and said so.
+            "Generic variant compiled by Fit Numbers from the entries above.",
+        ))
+        next_id += 1
+        added += 1
+    return added
+
+
 def find_source():
     if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
         return sys.argv[1]
@@ -269,6 +380,7 @@ def main():
         return int(m.group(1))
 
     seen = set()
+    short_alias_count = 0
     unmapped_muscles = collections.Counter()
     insert = (
         "INSERT INTO exercise (id, code, name, alt_names, category, region, equip_class,"
@@ -284,6 +396,9 @@ def main():
 
         name = clean_text(str(r[idx["Hareket Adı (EN)"]]).strip())
         alt = [clean_text(a) for a in split_multi(r[idx["Alternatif Adlar"]])]
+        if (short := short_name(name)) and short.lower() not in {a.lower() for a in alt}:
+            alt.append(short)
+            short_alias_count += 1
         # These are English names; a Cyrillic character means new encoding
         # damage that clean_text does not know about yet.
         for text in [name, *alt]:
@@ -312,11 +427,14 @@ def main():
             family, attribution,
         ))
 
+    generic_count = add_generic_entries(db, next_id=max(seen) + 1)
+
     db.execute(
         "INSERT INTO exercise_fts (rowid, name, alt_names) "
         "SELECT id, name, replace(alt_names,'|',' ') FROM exercise"
     )
     db.execute("INSERT INTO exercise_fts(exercise_fts) VALUES('optimize')")
+    db_total = db.execute("SELECT COUNT(*) FROM exercise").fetchone()[0]
     db.commit()
     db.execute("VACUUM")
     db.close()
@@ -332,7 +450,10 @@ def main():
         )
 
     size = os.path.getsize(out)
-    print(f"Done   : {len(seen)} exercises, {size/1024:.0f} KB -> {out}")
+    print(f"Aliases: {short_alias_count} short-name search aliases added")
+    print(f"Generic: {generic_count} equipment-agnostic entries added")
+    total = db_total
+    print(f"Done   : {total} exercises, {size/1024:.0f} KB -> {out}")
 
 
 if __name__ == "__main__":

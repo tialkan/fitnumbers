@@ -25,8 +25,9 @@ struct ProgramsView: View {
         var id: String { rawValue }
     }
 
+    /// The catalogue is reached through "Add exercise" inside a program, so a
+    /// program is the only thing the root can select.
     private enum SidebarSelection: Hashable {
-        case library
         case program(PersistentIdentifier)
     }
 
@@ -97,7 +98,6 @@ struct ProgramsView: View {
             GlassEffectContainer(spacing: DS.glassSpacing) {
                 List {
                     Section {
-                        libraryRow { select(.library) }
                         importRow
                     }
                     .glassListSection()
@@ -118,9 +118,9 @@ struct ProgramsView: View {
                 }
                 .glassList()
             }
-            .navigationTitle("Fit Numbers")
+            .navigationTitle("")
+            .inlineNavTitle()
             .navigationDestination(for: SidebarSelection.self) { destination(for: $0) }
-            .navigationDestination(for: CatalogExercise.self) { ExerciseDetailView(exercise: $0) }
             .toolbar { rootToolbar }
             .appSurface()
         }
@@ -133,9 +133,6 @@ struct ProgramsView: View {
             GlassEffectContainer(spacing: DS.glassSpacing) {
                 List(selection: $sidebarSelection) {
                     Section {
-                        NavigationLink(value: SidebarSelection.library) {
-                            libraryLabel.glassRowContent()
-                        }
                         importRow
                     }
                     .glassListSection()
@@ -154,9 +151,6 @@ struct ProgramsView: View {
         } detail: {
             NavigationStack {
                 splitDetail
-                    .navigationDestination(for: CatalogExercise.self) {
-                        ExerciseDetailView(exercise: $0)
-                    }
                     .appSurface()
             }
         }
@@ -175,8 +169,6 @@ struct ProgramsView: View {
     @ViewBuilder
     private func destination(for selection: SidebarSelection) -> some View {
         switch selection {
-        case .library:
-            ExercisePickerView()
         case .program(let id):
             if let program = programs.first(where: { $0.persistentModelID == id }) {
                 ProgramEditorView(program: program)
@@ -205,25 +197,6 @@ struct ProgramsView: View {
             Text("Your programs").dsSectionHeader()
         }
         .glassListSection()
-    }
-
-    private var libraryLabel: some View {
-        Label("Exercise Library", systemImage: "figure.strengthtraining.traditional")
-    }
-
-    /// Written as a Button rather than a NavigationLink so the choice also
-    /// lands in `sidebarSelection` and survives a size-class change.
-    private func libraryRow(_ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: DS.m) {
-                libraryLabel
-                Spacer(minLength: DS.s)
-                chevron
-            }
-            .foregroundStyle(.primary)
-            .glassRowContent()
-        }
-        .buttonStyle(.plain)
     }
 
     private var importRow: some View {

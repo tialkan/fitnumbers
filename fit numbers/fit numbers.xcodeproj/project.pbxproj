@@ -7,8 +7,18 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		60BF3003301388940017DC03 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; platformFilters = (ios, ); productRef = 60BF3002301388940017DC02 /* GoogleMobileAds */; };
+		60BF3003301388940017DC03 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; platformFilter = ios; productRef = 60BF3002301388940017DC02 /* GoogleMobileAds */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		60BF2D5E301388950017DC4F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 60BF2D42301388940017DC4F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 60BF2D49301388940017DC4F;
+			remoteInfo = "fit numbers";
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		60BF2D4A301388940017DC4F /* fit numbers.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "fit numbers.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -27,16 +37,6 @@
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
-
-/* Begin PBXContainerItemProxy section */
-		60BF2D5E301388950017DC4F /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 60BF2D42301388940017DC4F /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 60BF2D49301388940017DC4F;
-			remoteInfo = "fit numbers";
-		};
-/* End PBXContainerItemProxy section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		60BF2D47301388940017DC4F /* Frameworks */ = {
@@ -150,11 +150,11 @@
 				en,
 				Base,
 			);
+			mainGroup = 60BF2D41301388940017DC4F;
+			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				60BF3001301388940017DC01 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
 			);
-			mainGroup = 60BF2D41301388940017DC4F;
-			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 60BF2D4B301388940017DC4F /* Products */;
 			projectDirPath = "";

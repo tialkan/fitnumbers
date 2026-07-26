@@ -2,8 +2,9 @@
 //  SettingsView.swift
 //  fit numbers
 //
-//  About, data credits/licenses (attribution is required by the source data
-//  license) and the privacy statement.
+//  About, how the catalogue is put together, and what the ads mean for
+//  privacy. The catalogue wording is read from the database's own metadata so
+//  it travels with the data rather than drifting from it in app code.
 //
 
 import SwiftUI
@@ -11,20 +12,22 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.catalog) private var catalog
     @Environment(\.dismiss) private var dismiss
-    @State private var attributions: [String] = []
-
-    /// Re-opens Google's consent form so the user can change their mind. On
-    /// platforms without the ad SDK there is nothing to show.
-    private func showPrivacyOptions() async {
-        #if os(iOS)
-        await AdConsent.shared.presentPrivacyOptions()
-        #endif
-    }
+    @State private var catalogNote = ""
+    @State private var rightsNote = ""
+    @State private var exerciseCount = 0
 
     private var appVersion: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
         return "\(v) (\(b))"
+    }
+
+    /// Re-opens Google's consent form so the user can change their mind, which
+    /// GDPR requires wherever the form was shown in the first place.
+    private func showPrivacyOptions() async {
+        #if os(iOS)
+        await AdConsent.shared.presentPrivacyOptions()
+        #endif
     }
 
     var body: some View {
@@ -33,14 +36,17 @@ struct SettingsView: View {
                 Section("About") {
                     LabeledContent("App", value: "Fit Numbers")
                     LabeledContent("Version", value: appVersion)
-                    LabeledContent("Exercises", value: "2,225").dsNumeric()
+                    LabeledContent("Exercises", value: exerciseCount.formatted()).dsNumeric()
                 }
 
                 Section {
                     Text("Your programs, blocks and notes stay on this device. Fit Numbers has no account and no server of its own, and nothing you create is uploaded.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Text("The app is free because it shows a banner ad. Ads are served by Google, which contacts its own servers and receives device and ad-interaction data. You can change your ad-personalisation choice at any time below.")
+                    Text("The camera is used only to read a program QR code, and only while that screen is open. No image is stored or sent anywhere.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Text("The app is free because it shows a banner ad. Ads are served by Google, which contacts its own servers and receives device and ad-interaction data.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Button("Ad privacy choices") { Task { await showPrivacyOptions() } }
@@ -53,17 +59,22 @@ struct SettingsView: View {
                 .glassListSection()
 
                 Section {
-                    Text("The exercise catalog is compiled from open exercise databases. These sources require attribution and permit non-commercial use, which is why Fit Numbers is free and ad-free. Each exercise shows its own source on its detail screen.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    ForEach(attributions, id: \.self) { line in
-                        Text(line).font(.footnote)
+                    if !catalogNote.isEmpty {
+                        Text(catalogNote).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if !rightsNote.isEmpty {
+                        Text(rightsNote).font(.footnote).foregroundStyle(.secondary)
                     }
                 } header: {
-                    Text("Data sources & licenses")
+                    Text("Exercise catalogue").dsSectionHeader()
                 }
+                .glassListSection()
             }
-            .task { attributions = await catalog?.distinctAttributions() ?? [] }
+            .task {
+                exerciseCount = await catalog?.exerciseCount() ?? 0
+                catalogNote = await catalog?.metadata("curation_note") ?? ""
+                rightsNote = await catalog?.metadata("rights_note") ?? ""
+            }
             .scrollContentBackground(.hidden)
             .navigationTitle("Settings")
             .inlineNavTitle()
