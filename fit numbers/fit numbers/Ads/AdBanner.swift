@@ -80,10 +80,10 @@ final class AdConsent {
 /// A bottom banner sized to the width it is given. Adaptive rather than a
 /// fixed 320×50 so it looks deliberate on every device.
 struct AdBanner: UIViewRepresentable {
-    let width: CGFloat
+    let adSize: AdSize
 
     func makeUIView(context: Context) -> BannerView {
-        let view = BannerView(adSize: largeAnchoredAdaptiveBanner(width: width))
+        let view = BannerView(adSize: adSize)
         view.adUnitID = AdUnit.banner
         view.rootViewController = Self.rootViewController
         view.load(Request())
@@ -91,9 +91,8 @@ struct AdBanner: UIViewRepresentable {
     }
 
     func updateUIView(_ view: BannerView, context: Context) {
-        let size = largeAnchoredAdaptiveBanner(width: width)
-        if view.adSize.size != size.size {
-            view.adSize = size
+        if view.adSize.size != adSize.size {
+            view.adSize = adSize
         }
     }
 
@@ -112,22 +111,33 @@ struct AdBanner: UIViewRepresentable {
 /// The height comes from the ad size itself rather than a hardcoded 50pt:
 /// an adaptive banner is taller than the legacy fixed size, and guessing
 /// clips the creative.
+///
+/// Verified with the debugger on the iOS 26 simulator: `largeAnchoredAdaptiveBanner(width: 402)`
+/// itself correctly returns 402×126. But once that size reaches `GADBannerView`, the banner
+/// renders its own view hierarchy at exactly double it (804×252) regardless — the doubling is
+/// inside the SDK's own layout, not anything this view hands it, so it can't be fixed by
+/// changing what's passed in. `.clipped()` on the fixed-size frame is what actually contains it:
+/// whatever the SDK does internally, nothing outside this exact box is visible, so it can't push
+/// "Add block" around or spill past the screen edge. Google's docs cap this size's height at
+/// 150pt regardless of width, which is clamped here too.
 struct AdBannerBar: View {
-    @State private var size: CGSize = .zero
+    @State private var adSize: AdSize?
 
     var body: some View {
         Color.clear
-            .frame(height: max(size.height, 1))
+            .frame(height: max(adSize?.size.height ?? 0, 1))
             .overlay {
-                if size.width > 0 {
-                    AdBanner(width: size.width)
-                        .frame(width: size.width, height: size.height)
+                if let adSize {
+                    AdBanner(adSize: adSize)
+                        .frame(width: adSize.size.width, height: adSize.size.height)
+                        .clipped()
                 }
             }
             .background(.bar)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                guard width > 0 else { return }
-                size = largeAnchoredAdaptiveBanner(width: width).size
+                guard width > 0, width != adSize?.size.width else { return }
+                let height = min(largeAnchoredAdaptiveBanner(width: width).size.height, 150)
+                adSize = adSizeFor(cgSize: CGSize(width: width, height: height))
             }
             .accessibilityLabel("Advertisement")
     }

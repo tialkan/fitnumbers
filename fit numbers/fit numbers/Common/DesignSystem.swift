@@ -109,10 +109,17 @@ extension View {
 
     /// Lets the backdrop show through a `List` and spaces the rows so each one
     /// reads as its own pane rather than a table row.
+    ///
+    /// Adds clearance below the last row: the ad banner is stacked under the
+    /// content in a plain `VStack` rather than a safe-area inset, so the List
+    /// has no idea anything sits beneath it. Without this, the final row
+    /// (e.g. "Add block") ends up flush against the ad bar with no gap,
+    /// making it easy to mis-tap while scrolling.
     @ViewBuilder
     func glassList() -> some View {
         #if os(iOS)
         scrollContentBackground(.hidden).listRowSpacing(DS.s)
+            .contentMargins(.bottom, DS.xxl, for: .scrollContent)
         #else
         scrollContentBackground(.hidden)
         #endif
